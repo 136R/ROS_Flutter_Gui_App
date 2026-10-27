@@ -43,21 +43,26 @@ class MapManager {
   // 耗时约 0.75s，也就是常驻吃掉约 3/4 个核，并且每秒把 5.7MB 重写一遍
   // （约 476 GB/天）。开发机上只是浪费，写到机器人的 SD 卡上是会真的写坏卡的。
   //
-  // 所以这里记住上次的内容指纹，没变就整个跳过。
-  // 只被 worker 线程读写（ProcessDefaultMapUpdate 里），天然无竞争，不用加锁。
+  // 所以这里记住上次的内容指纹，没变就整个跳过。由 default_map_mirror_mu_ 保护。
   size_t last_default_map_fp_{0};
 
-  // 限流：机器人【移动】时 slam 会持续微调地图（localization 下每秒也变十几个格子），
-  // 那时地图真的在变，指纹每帧都不同 → 会退回每秒重生成 1365 张瓦片。
-  // 但那个镜像只在 mapping 模式给 save_map.sh 当复制源，导航时根本没人读它。所以移动时
-  // 把重生成限到【最多每 5 秒一次】—— 静止(待命/等待)仍是 0 次，移动时降 80%。
-  // 代价：导航时 GUI 的实时地图最多滞后 5s 刷新（用户不会盯着看它挪，无感）。
-  // 机器人停下后，地图稳定，最多 5s 内镜像收敛到最终状态（save_map.sh 存图前地图早稳了）。
+  // 限流：地图真的在变时（车在动，或静止时激光噪声让边上几十格来回跳），指纹每帧都不同
+  // → 会退回每秒重生成 1365 张瓦片。所以把重生成限到【最多每 5 秒一次】。
+  // 代价：当前图是 "map" 时 GUI 的实时地图最多滞后 5s 刷新。
   std::chrono::steady_clock::time_point last_default_map_regen_{};
   static constexpr std::chrono::seconds kDefaultMapMinRegenInterval{5};
 
+  // 按需落盘：镜像只有两个读者 —— /saveMapEdit 以 "map" 为源（save_map.sh），和当前图就是
+  // "map" 时的 GUI。当前图不是 "map" 时只把最新一帧留在内存，用到前再 FlushDefaultMapMirror()。
+  // 否则实机静止时仍约每 6s 重写一次（SD 卡 183 KB/s）。
+  // worker 线程（收图）和 HTTP 线程（补写）都会碰，这把锁保护下面两个和上面的 fp/regen。
+  std::mutex default_map_mirror_mu_;
+  OccupancyGridData latest_default_map_;
+  bool has_latest_default_map_{false};
+
   void DefaultMapUpdateWorkerLoop();
   void ProcessDefaultMapUpdate(const OccupancyGridData& data);
+  bool WriteDefaultMapMirrorLocked(const OccupancyGridData& data, size_t fp);
 
  public:
   ~MapManager();
@@ -85,6 +90,8 @@ class MapManager {
 
   LOAD_MAP_STATUS LoadMapFromYaml(const std::string& yaml_file, bool update_current_state = true);
   void UpdateDefaultMap(const OccupancyGridData& data);
+  // 把内存里最新的实时地图写进 ~/.maps/map/（不受 5s 限流；内容没变就跳过）。
+  void FlushDefaultMapMirror();
   void SetFrameId(const std::string& frame_id) { frame_id_ = frame_id; }
   void SetTopoMapFileName(const std::string& name) { topo_map_file_name_ = name; }
   std::string GetFrameId() const { return frame_id_; }

@@ -245,6 +245,10 @@ MapOperationResult MapManager::ApplyMapEditFromQuery(const std::string& session_
   try {
     const std::string yaml_path = base_dir + "/" + map_name + ".yaml";
     const std::string source_name = source_map_name.empty() ? GetCurrentMapName() : source_map_name;
+    // 源图是实时镜像（save_map.sh 走这里）：当前图不是 "map" 时它只在内存里，先补写
+    if (source_name == "map") {
+      FlushDefaultMapMirror();
+    }
     OccupancyGridData target_map_data;
     if (loadMapFromYaml(yaml_path, target_map_data) != LOAD_MAP_SUCCESS) {
       if (source_name.empty()) {
@@ -456,51 +460,79 @@ size_t DefaultMapFingerprint(const OccupancyGridData& d) {
 
 void MapManager::ProcessDefaultMapUpdate(const OccupancyGridData& data) {
   const std::string default_map_name = "map";
+  const std::string current_name = GetCurrentMapName();
+  const bool mirror_in_use = current_name.empty() || current_name == default_map_name;
 
-  // 两道闸，都在 map_manager.hpp 的成员注释里详述：
-  //   ① 内容指纹：一个像素没变就跳过（localization 静止时 slam 每秒重发同一张图）
-  //   ② 限流：内容变了、但距上次重生成不足 5s，也跳过（导航移动时地图每秒变十几个格子）
-  // 初值：fp==0 保证首次必生成（GUI 不会没图）；regen_ 的 epoch 初值远早于 now，
-  //       所以首帧的限流判断天然为假，不会误拦第一次。
-  const size_t fp = DefaultMapFingerprint(data);
-  const auto now = std::chrono::steady_clock::now();
-  const bool content_changed = (fp != last_default_map_fp_);
-  const bool throttled =
-      (last_default_map_fp_ != 0) && (now - last_default_map_regen_ < kDefaultMapMinRegenInterval);
+  {
+    std::lock_guard<std::mutex> lock(default_map_mirror_mu_);
+    latest_default_map_ = data;
+    has_latest_default_map_ = true;
 
-  if (content_changed && !throttled) {
-    fs::create_directories(fs::path(GetTilesDir(default_map_name)));
-    SaveParameters save_params;
-    save_params.map_file_name = GetMapDir(default_map_name) + "/map";
-    save_params.image_format = "pgm";
-    save_params.free_thresh = 0.25;
-    save_params.occupied_thresh = 0.65;
-    save_params.mode = MapMode::Trinary;
-    // verbose=false：镜像每次落盘的那几条 per-call 日志会刷屏，这里只在重生成后
-    // 打一行摘要。用户主动存图走默认 verbose=true，日志照常有。
-    if (!saveMapToFile(data, save_params, /*verbose=*/false)) {
-      LOGGER_ERROR("Failed to persist default map to {}", save_params.map_file_name);
-      return;  // 没落盘就别更新指纹/时间戳，下一帧还得重试
-    }
-    last_default_map_fp_ = fp;
-    last_default_map_regen_ = now;
-
-    TilesMapGenerator gen;
-    if (gen.GenerateAllTilesToDir(data, GetTilesDir(default_map_name), extra_zoom_levels_,
-                                  /*verbose=*/false)) {
-      LOGGER_INFO("Default map mirror refreshed -> {}", GetTilesDir(default_map_name));
+    // 三道闸，都在 map_manager.hpp 的成员注释里详述：
+    //   ⓪ 按需：当前图不是 "map" 时镜像没人读，只留在内存。例外是启动后首帧（fp==0）照写一次：
+    //      save_map.sh 的前置检查要求 ~/.maps/map/map.yaml 已存在，全新机器上也不能被拦
+    //   ① 内容指纹：一个像素没变就跳过（localization 静止时 slam 每秒重发同一张图）
+    //   ② 限流：内容变了、但距上次重生成不足 5s，也跳过（地图每秒都在变几十格时）
+    // 初值：fp==0 保证首次必生成（GUI 不会没图）；regen_ 的 epoch 初值远早于 now，
+    //       所以首帧的限流判断天然为假，不会误拦第一次。
+    if (mirror_in_use || last_default_map_fp_ == 0) {
+      const size_t fp = DefaultMapFingerprint(data);
+      const bool content_changed = (fp != last_default_map_fp_);
+      const bool throttled = (last_default_map_fp_ != 0) &&
+          (std::chrono::steady_clock::now() - last_default_map_regen_ < kDefaultMapMinRegenInterval);
+      if (content_changed && !throttled) {
+        WriteDefaultMapMirrorLocked(data, fp);
+      }
+      // content_changed 但 throttled 时，【故意不更新】last_default_map_fp_ —— 这样限流窗口
+      // 一过，下一帧的指纹仍然对不上、就会重生成，镜像最终收敛到最新（最多滞后一个窗口）。
     }
   }
-  // content_changed 但 throttled 时，【故意不更新】last_default_map_fp_ —— 这样限流窗口
-  // 一过，下一帧的指纹仍然对不上、就会重生成，镜像最终收敛到最新（最多滞后一个窗口）。
 
   // ⚠️ 这一段【不能】跟着上面一起跳过。
   // 用户切到别的地图再切回来时，current_map_ 已经被那张图覆盖了 —— 哪怕 /map 的内容
   // 一个像素没变，也必须把它重新指回实时地图，否则 GUI 拿到的是上一张图的数据。
-  const std::string current_name = GetCurrentMapName();
-  if (current_name.empty() || current_name == default_map_name) {
+  if (mirror_in_use) {
     current_map_ = data;
     map_available_ = true;
+  }
+}
+
+// 调用方必须持有 default_map_mirror_mu_。
+bool MapManager::WriteDefaultMapMirrorLocked(const OccupancyGridData& data, size_t fp) {
+  const std::string default_map_name = "map";
+  fs::create_directories(fs::path(GetTilesDir(default_map_name)));
+  SaveParameters save_params;
+  save_params.map_file_name = GetMapDir(default_map_name) + "/map";
+  save_params.image_format = "pgm";
+  save_params.free_thresh = 0.25;
+  save_params.occupied_thresh = 0.65;
+  save_params.mode = MapMode::Trinary;
+  // verbose=false：镜像每次落盘的那几条 per-call 日志会刷屏，这里只在重生成后
+  // 打一行摘要。用户主动存图走默认 verbose=true，日志照常有。
+  if (!saveMapToFile(data, save_params, /*verbose=*/false)) {
+    LOGGER_ERROR("Failed to persist default map to {}", save_params.map_file_name);
+    return false;  // 没落盘就别更新指纹/时间戳，下一帧还得重试
+  }
+  last_default_map_fp_ = fp;
+  last_default_map_regen_ = std::chrono::steady_clock::now();
+
+  TilesMapGenerator gen;
+  if (gen.GenerateAllTilesToDir(data, GetTilesDir(default_map_name), extra_zoom_levels_,
+                                /*verbose=*/false)) {
+    LOGGER_INFO("Default map mirror refreshed -> {}", GetTilesDir(default_map_name));
+  }
+  return true;
+}
+
+void MapManager::FlushDefaultMapMirror() {
+  std::lock_guard<std::mutex> lock(default_map_mirror_mu_);
+  if (!has_latest_default_map_) {
+    LOGGER_WARN("Default map mirror flush skipped: no /map received yet, using what is on disk");
+    return;
+  }
+  const size_t fp = DefaultMapFingerprint(latest_default_map_);
+  if (fp != last_default_map_fp_) {
+    WriteDefaultMapMirrorLocked(latest_default_map_, fp);
   }
 }
 

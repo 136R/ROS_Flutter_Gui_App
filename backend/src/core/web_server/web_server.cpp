@@ -488,6 +488,10 @@ void WebServer::RunImpl(WebServerConfig config) {
             LOGGER_ERROR("setCurrentMap missing name param");
             return;
           }
+          // "map" 是实时镜像：当前图不是它时只在内存里，切过去前先补写，否则加载到的是旧图
+          if (name == "map") {
+            m->FlushDefaultMapMirror();
+          }
           std::string base = m->GetMapDir(name);
           std::string yaml_path = base + "/" + name + ".yaml";
           std::ifstream check(yaml_path);
