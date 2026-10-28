@@ -129,8 +129,6 @@ int Application::Start() {
     }
   }
 
-  WebServer::SetSigintHook([]() {  NodeManager::Instance()->GetNode()->Shutdown(); });
-
   web_server_ = std::make_unique<WebServer>();
   WebServerConfig web_server_cfg;
   web_server_cfg.port = web_server_port_;
@@ -142,7 +140,6 @@ int Application::Start() {
 
   NodeManager::Instance()->GetNode()->Run();
 
-  WebServer::ClearSigintHook();
   if (web_server_) {
     web_server_->Shutdown();
     web_server_.reset();

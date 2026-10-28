@@ -33,7 +33,6 @@ namespace ros_gui_backend {
 
 namespace {
 
-std::function<void()> g_sigint_hook;
 std::mutex g_map_op_mutex;
 
 drogon::HttpStatusCode HttpStatusForMapError(const std::string& err) {
@@ -100,14 +99,6 @@ WebServer::WebServer() = default;
 
 WebServer::~WebServer() {
   Shutdown();
-}
-
-void WebServer::SetSigintHook(std::function<void()> hook) {
-  g_sigint_hook = std::move(hook);
-}
-
-void WebServer::ClearSigintHook() {
-  g_sigint_hook = nullptr;
 }
 
 bool WebServer::Start(const WebServerConfig& config) {
@@ -706,12 +697,8 @@ void WebServer::RunImpl(WebServerConfig config) {
       "Tiles HTTP server at http://0.0.0.0:{}, URL: /tiles/{{z}}/{{x}}/{{y}}.png", config.port);
   drogon::app().addListener("0.0.0.0", static_cast<uint16_t>(config.port));
   drogon::app().setThreadNum(1);
-  drogon::app().setIntSignalHandler([]() {
-    if (g_sigint_hook) {
-      g_sigint_hook();
-    }
-    drogon::app().quit();
-  });
+  // SIGINT/SIGTERM 交给 rclcpp 处理；drogon 的处理函数里调 rclcpp::shutdown 会死锁
+  drogon::app().disableSigtermHandling();
 
   drogon::app().getLoop()->runEvery(
       5.0,

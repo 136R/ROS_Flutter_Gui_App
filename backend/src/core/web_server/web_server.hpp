@@ -18,9 +18,6 @@ class WebServer {
   WebServer();
   ~WebServer();
 
-  static void SetSigintHook(std::function<void()> hook);
-  static void ClearSigintHook();
-
   bool Start(const WebServerConfig& config);
   void Shutdown();
 
