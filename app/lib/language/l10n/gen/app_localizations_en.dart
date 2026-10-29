@@ -326,6 +326,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reloc => 'Relocalization';
 
   @override
+  String get reloc_step1_title => 'Tap the map';
+
+  @override
+  String get reloc_step1_sub => 'where the robot really is';
+
+  @override
+  String get reloc_step2_title => 'Turn the dial';
+
+  @override
+  String get reloc_step2_sub => 'to match its heading';
+
+  @override
+  String get reloc_step3_title => 'Dots on the walls?';
+
+  @override
+  String get reloc_step3_sub => 'Tap Confirm';
+
+  @override
+  String get reloc_hint1 => 'Step 1: tap where the robot really is';
+
+  @override
+  String get reloc_hint2 =>
+      'Step 2: turn the dial until the red laser dots match the walls';
+
+  @override
+  String get reloc_hint3 => 'Step 3: the dots match the walls, tap Confirm';
+
+  @override
+  String get reloc_confirm => 'Confirm';
+
+  @override
+  String get reloc_sent =>
+      'Sent. Wait a few seconds and check the laser dots match the walls';
+
+  @override
   String get camera => 'Camera';
 
   @override
@@ -573,7 +608,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get robot_stopped => 'Robot stopped';
 
   @override
-  String get task_layer_no_response => 'Task layer not responding, press again shortly';
+  String get task_layer_no_response =>
+      'Task layer not responding, press again shortly';
 
   @override
   String get legend_free => 'Free';

@@ -45,6 +45,10 @@ class TileMap extends StatefulWidget {
   final bool followRobot;
   final bool enlargeNavPointMarkers;
   final String mapName;
+  // 重定位：机器人固定在可见区域中心，点地图=放位置，拖地图=微调
+  final bool relocMode;
+  // 右侧被重定位面板遮住的宽度，可见区域中心据此左移
+  final double relocRightInset;
 
   const TileMap({
     super.key,
@@ -63,6 +67,8 @@ class TileMap extends StatefulWidget {
     this.followRobot = false,
     this.enlargeNavPointMarkers = false,
     this.mapName = '',
+    this.relocMode = false,
+    this.relocRightInset = 0,
   });
 
   @override
@@ -77,7 +83,9 @@ class TileMapState extends State<TileMap> {
   String _currentMapName = '';
   bool _isLoadingMeta = false;
   double _currentZoom = 2.0;
-  RobotPose? _relocPose;
+  final ValueNotifier<RobotPose?> relocPose = ValueNotifier(null);
+  // 1 点位置、2 转方向、3 可确认
+  final ValueNotifier<int> relocStep = ValueNotifier(1);
   final Map<String, NavPoint> _draggingNavPoints = {};
   final Map<String, NavPoint> _draggingNavPointsStart = {};
   final Map<int, int> _obstacleEdits = {};
@@ -127,6 +135,17 @@ class TileMapState extends State<TileMap> {
     }
     if (widget.followRobot && !oldWidget.followRobot) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _snapCameraToRobot(zoom: 6.0));
+    }
+    if (widget.relocMode != oldWidget.relocMode) {
+      // 放到帧后：build 期间改 ValueNotifier 会触发 markNeedsBuild 断言
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.relocMode) {
+          _enterReloc();
+        } else {
+          relocPose.value = null;
+        }
+      });
     }
   }
 
@@ -244,6 +263,8 @@ class TileMapState extends State<TileMap> {
       _topologyListenerAttached = false;
     }
     _topologyMap.dispose();
+    relocPose.dispose();
+    relocStep.dispose();
     super.dispose();
   }
 
@@ -399,15 +420,26 @@ class TileMapState extends State<TileMap> {
                 if (event is MapEventWithMove) {
                   _currentZoom = event.camera.zoom;
                 }
+                if (widget.relocMode) _onRelocMapEvent(event);
               },
               onTap: (tapPosition, latLng) {
+                if (widget.relocMode) {
+                  final world = latLngToWorld(meta, latLng);
+                  _relocPlaceAt(world.x, world.y);
+                  return;
+                }
                 widget.onTap?.call();
                 _handleTap(latLng);
               },
               interactionOptions: InteractionOptions(
+                // 重定位时不让双指平移/旋转地图：位置只由单指拖动决定，朝向只由转盘决定
                 flags: !widget.enableMapInteraction
                     ? InteractiveFlag.none
-                    : InteractiveFlag.all,
+                    : widget.relocMode
+                        ? InteractiveFlag.all &
+                            ~InteractiveFlag.pinchMove &
+                            ~InteractiveFlag.rotate
+                        : InteractiveFlag.all,
               ),
             ),
             children: [
@@ -613,14 +645,14 @@ class TileMapState extends State<TileMap> {
           final laserColor =
               globalState.layerColorFor('laser', Colors.red);
           final dotR = globalState.layerLaserDotRadius();
-          layers.add(ValueListenableBuilder<Mode>(
-            valueListenable: globalState.mode,
-            builder: (_, mode, __) => ValueListenableBuilder(
+          layers.add(ValueListenableBuilder<RobotPose?>(
+            valueListenable: relocPose,
+            builder: (_, reloc, __) => ValueListenableBuilder(
               valueListenable: wsChannel.laserPointData,
               builder: (_, ___, ____) => buildLaserLayer(
                 wsChannel,
                 toLatLng,
-                robotPoseOverride: mode == Mode.reloc ? _relocPose : null,
+                robotPoseOverride: reloc,
                 color: laserColor,
                 dotRadius: dotR,
               ),
@@ -651,8 +683,13 @@ class TileMapState extends State<TileMap> {
                 navPoints,
                 topologyMap.routes,
                 toLatLng,
-                onNavPointTap: widget.onNavPointTap,
-                onRouteTap: widget.onRouteTap,
+                // 重定位时点到点位图标也算"放位置"，不弹点位信息
+                onNavPointTap: widget.relocMode
+                    ? (p) {
+                        if (p != null) _relocPlaceAt(p.x, p.y);
+                      }
+                    : widget.onNavPointTap,
+                onRouteTap: widget.relocMode ? null : widget.onRouteTap,
                 isEditMode: widget.editMode,
                 enlargeNavPointMarkers: widget.enlargeNavPointMarkers,
                 selectedNavPointName: widget.selectedNavPointName,
@@ -734,44 +771,29 @@ class TileMapState extends State<TileMap> {
 
         layers.add(ValueListenableBuilder(
           valueListenable: wsChannel.robotPoseMap,
-          builder: (_, __, ___) => ValueListenableBuilder(
-            valueListenable: globalState.mode,
-            builder: (_, mode, ___) {
-              final isReloc = mode == Mode.reloc;
-              if (isReloc) {
-                _relocPose ??= wsChannel.robotPoseMap.value;
-              } else {
-                _relocPose = null;
-              }
-              return buildRobotMarkerLayer(
+          builder: (_, __, ___) => ValueListenableBuilder<RobotPose?>(
+            valueListenable: relocPose,
+            builder: (_, reloc, ___) {
+              final robotLayer = buildRobotMarkerLayer(
                 wsChannel,
                 toLatLng,
-                poseOverride: isReloc ? _relocPose : null,
-                isEditMode: isReloc,
-                sizeScale: isReloc ? 1.5 : 1.0,
-                onThetaChanged: isReloc
-                    ? (theta) {
-                        final current = _relocPose ?? wsChannel.robotPoseMap.value;
-                        _relocPose = RobotPose(current.x, current.y, theta);
-                        print('TileMapState _relocPose=$_relocPose');
-                        setState(() {});
-                      }
-                    : null,
-                onMoveDelta: isReloc
-                    ? (delta) {
-                        final meta = _meta;
-                        if (meta == null) return;
-                        final current = _relocPose ?? wsChannel.robotPoseMap.value;
-                        final camera = _mapController.camera;
-                        final currentLatLng = toLatLng(current.x, current.y);
-                        final currentPx = camera.projectAtZoom(currentLatLng);
-                        final newLatLng = camera.unprojectAtZoom(currentPx + delta);
-                        final world = latLngToWorld(meta, newLatLng);
-                        _relocPose = RobotPose(world.x, world.y, current.theta);
-                        setState(() {});
-                      }
-                    : null,
+                poseOverride: reloc,
+                sizeScale: reloc != null ? 1.5 : 1.0,
               );
+              if (reloc == null) return robotLayer;
+              return Stack(children: [
+                MarkerLayer(markers: [
+                  Marker(
+                    point: toLatLng(reloc.x, reloc.y),
+                    width: 100,
+                    height: 100,
+                    child: const IgnorePointer(
+                      child: CustomPaint(painter: _RelocCrosshairPainter()),
+                    ),
+                  ),
+                ]),
+                robotLayer,
+              ]);
             },
           ),
         ));
@@ -830,7 +852,63 @@ class TileMapState extends State<TileMap> {
 
 
   RobotPose getRelocRobotPose() {
-    return _relocPose ?? context.read<WsChannel>().robotPoseMap.value;
+    return relocPose.value ?? context.read<WsChannel>().robotPoseMap.value;
+  }
+
+  void setRelocTheta(double theta) {
+    final p = relocPose.value;
+    if (p == null) return;
+    relocPose.value = RobotPose(p.x, p.y, theta);
+    if (relocStep.value == 2) relocStep.value = 3;
+  }
+
+  void _enterReloc() {
+    final pose = context.read<WsChannel>().robotPoseMap.value;
+    relocPose.value = RobotPose(pose.x, pose.y, pose.theta);
+    relocStep.value = 1;
+    _centerOnReloc();
+  }
+
+  // 点中的位置就是机器人位置；再点一次就重新放，回到第 2 步
+  void _relocPlaceAt(double x, double y) {
+    final theta = relocPose.value?.theta ?? 0;
+    relocPose.value = RobotPose(x, y, theta);
+    relocStep.value = 2;
+    _centerOnReloc();
+  }
+
+  void _centerOnReloc() {
+    final meta = _meta;
+    final p = relocPose.value;
+    if (meta == null || p == null) return;
+    _mapController.move(
+      worldToLatLng(meta, p.x, p.y),
+      _mapController.camera.zoom,
+      offset: Offset(-widget.relocRightInset / 2, 0),
+    );
+  }
+
+  void _onRelocMapEvent(MapEvent event) {
+    final meta = _meta;
+    final p = relocPose.value;
+    if (meta == null || p == null) return;
+    final source = event.source;
+    if (source == MapEventSource.onDrag ||
+        source == MapEventSource.flingAnimationController) {
+      // 单指拖地图：机器人留在可见区域中心，位置跟着变
+      final camera = event.camera;
+      final center = Offset(
+        (camera.size.width - widget.relocRightInset) / 2,
+        camera.size.height / 2,
+      );
+      final world = latLngToWorld(meta, camera.screenOffsetToLatLng(center));
+      relocPose.value = RobotPose(world.x, world.y, p.theta);
+    } else if (event is MapEventScrollWheelZoom ||
+        event is MapEventDoubleTapZoomEnd ||
+        (event is MapEventMoveEnd && source == MapEventSource.multiFingerEnd)) {
+      // 缩放是绕手指/光标进行的，会把机器人带离中心；缩放完再拉回来
+      WidgetsBinding.instance.addPostFrameCallback((_) => _centerOnReloc());
+    }
   }
 
   void flushDraggingNavPoints() {
@@ -844,3 +922,23 @@ class TileMapState extends State<TileMap> {
   }
 }
 
+
+/// 重定位时围着机器人的四段准星，提示"机器人固定在这里"。
+class _RelocCrosshairPainter extends CustomPainter {
+  const _RelocCrosshairPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final paint = Paint()
+      ..color = const Color(0xCC282C34)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (final d in const [Offset(1, 0), Offset(-1, 0), Offset(0, 1), Offset(0, -1)]) {
+      canvas.drawLine(c + d * 36, c + d * 48, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RelocCrosshairPainter oldDelegate) => false;
+}

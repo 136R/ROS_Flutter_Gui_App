@@ -321,6 +321,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reloc => '重定位';
 
   @override
+  String get reloc_step1_title => '点一下机器人';
+
+  @override
+  String get reloc_step1_sub => '现在真正所在的位置';
+
+  @override
+  String get reloc_step2_title => '转动转盘';
+
+  @override
+  String get reloc_step2_sub => '让车头朝向对上';
+
+  @override
+  String get reloc_step3_title => '红点贴住墙后';
+
+  @override
+  String get reloc_step3_sub => '点「确认位置」';
+
+  @override
+  String get reloc_hint1 => '第 1 步：点一下机器人现在真正所在的位置';
+
+  @override
+  String get reloc_hint2 => '第 2 步：转动右边转盘，让红色雷达点和墙重合';
+
+  @override
+  String get reloc_hint3 => '第 3 步：红点贴住墙了，点「确认位置」';
+
+  @override
+  String get reloc_confirm => '确认位置';
+
+  @override
+  String get reloc_sent => '已发送，等几秒看雷达点是否对上墙';
+
+  @override
   String get camera => '相机';
 
   @override

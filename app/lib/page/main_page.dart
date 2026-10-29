@@ -23,6 +23,7 @@ import 'package:ros_flutter_gui_app/page/ssh_quick_commands_page.dart';
 import 'package:ros_flutter_gui_app/page/ssh_terminal_page.dart';
 import 'package:ros_flutter_gui_app/page/ssh_widgets.dart';
 import 'package:ros_flutter_gui_app/page/task_card.dart';
+import 'package:ros_flutter_gui_app/page/reloc_panel.dart';
 import 'package:ros_flutter_gui_app/provider/task_channel.dart';
 
 // 静止时里程计有 ±0.001 级噪声，toStringAsFixed 会显示成 -0.00，统一成 0.00
@@ -339,21 +340,25 @@ class _MainFlamePageState extends State<MainFlamePage> {
                       });
                     },
                     selectedNavPointName: selectedNavPoint?.name,
-                    enableMapInteraction: mode != Mode.reloc,
                     followRobot: mode == Mode.robotFixedCenter,
+                    relocMode: mode == Mode.reloc,
+                    relocRightInset: RelocPanel.width + 24,
                   ),
                   _buildTopMenuBar(context, theme),
                   _buildLeftToolbar(context, theme),
-                  _buildRightToolbar(context, theme),
-                  Positioned(
-                    top: 60,
-                    right: 5,
-                    child: _buildSelectionPanel(theme),
-                  ),
+                  if (mode != Mode.reloc) ...[
+                    _buildRightToolbar(context, theme),
+                    Positioned(
+                      top: 60,
+                      right: 5,
+                      child: _buildSelectionPanel(theme),
+                    ),
+                  ] else
+                    ..._buildRelocOverlay(context),
                   _buildBottomControls(context, theme),
                   _buildCameraWidget(context, theme),
                   _buildGamepadWidget(context, theme),
-                  _buildMapLegend(context, theme),
+                  if (mode != Mode.reloc) _buildMapLegend(context, theme),
                   // 底部居中的任务卡（垃圾桶召唤状态 + 「我倒完了」按钮）。
                   // 待命时它自己整张隐藏，不占地方。
                   const TaskCard(),
@@ -362,6 +367,73 @@ class _MainFlamePageState extends State<MainFlamePage> {
             },
           ),
         );
+  }
+
+  // 重定位：顶部分步提示 + 右侧面板（停车等右侧按钮此时整列藏起来）
+  List<Widget> _buildRelocOverlay(BuildContext context) {
+    final tileMap = _tileMapKey.currentState;
+    if (tileMap == null) return const [];
+    final l10n = AppLocalizations.of(context)!;
+    final hints = [l10n.reloc_hint1, l10n.reloc_hint2, l10n.reloc_hint3];
+    void exitReloc() =>
+        Provider.of<GlobalState>(context, listen: false).mode.value = Mode.normal;
+
+    return [
+      Positioned(
+        top: 56,
+        left: 0,
+        right: RelocPanel.width + 24,
+        child: IgnorePointer(
+          child: Center(
+            child: ValueListenableBuilder<int>(
+              valueListenable: tileMap.relocStep,
+              builder: (_, step, __) => Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xE6202630),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  hints[step - 1],
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      Positioned(
+        top: 12,
+        right: 12,
+        child: ValueListenableBuilder<int>(
+          valueListenable: tileMap.relocStep,
+          builder: (_, step, __) => ValueListenableBuilder<RobotPose?>(
+            valueListenable: tileMap.relocPose,
+            builder: (_, pose, __) => RelocPanel(
+              step: step,
+              theta: pose?.theta ?? 0,
+              onThetaChanged: tileMap.setRelocTheta,
+              onCancel: exitReloc,
+              onConfirm: () {
+                final pose = tileMap.getRelocRobotPose();
+                Provider.of<WsChannel>(context, listen: false).sendRelocPose(pose);
+                exitReloc();
+                // 等退出重定位这一帧重建完再弹，同一帧里弹出的提示会被立即收掉
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  toastification.show(
+                    context: this.context,
+                    alignment: Alignment.topCenter,
+                    title: Text(l10n.reloc_sent),
+                    autoCloseDuration: const Duration(seconds: 4),
+                  );
+                });
+              },
+            ),
+          ),
+        ),
+      ),
+    ];
   }
 
   Widget _buildSelectionPanel(ThemeData theme) {
@@ -633,39 +705,6 @@ class _MainFlamePageState extends State<MainFlamePage> {
                             : theme.iconTheme.color,
                       ),
                     ),
-                    if (mode == Mode.reloc) ...[
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size(44, 44),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          padding: const EdgeInsets.all(10),
-                        ),
-                        onPressed: () {
-                          Provider.of<GlobalState>(context, listen: false)
-                              .mode
-                              .value = Mode.normal;
-                          Provider.of<WsChannel>(context, listen: false)
-                              .sendRelocPose(
-                            _tileMapKey.currentState?.getRelocRobotPose() ??
-                                RobotPose.zero(),
-                          );
-                        },
-                        icon: Icon(Icons.check, color: Colors.green),
-                      ),
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size(44, 44),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          padding: const EdgeInsets.all(10),
-                        ),
-                        onPressed: () {
-                          Provider.of<GlobalState>(context, listen: false)
-                              .mode
-                              .value = Mode.normal;
-                        },
-                        icon: Icon(Icons.close, color: Colors.red),
-                      ),
-                    ],
                   ],
                 ),
               );

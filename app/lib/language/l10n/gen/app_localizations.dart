@@ -722,6 +722,72 @@ abstract class AppLocalizations {
   /// **'重定位'**
   String get reloc;
 
+  /// No description provided for @reloc_step1_title.
+  ///
+  /// In zh, this message translates to:
+  /// **'点一下机器人'**
+  String get reloc_step1_title;
+
+  /// No description provided for @reloc_step1_sub.
+  ///
+  /// In zh, this message translates to:
+  /// **'现在真正所在的位置'**
+  String get reloc_step1_sub;
+
+  /// No description provided for @reloc_step2_title.
+  ///
+  /// In zh, this message translates to:
+  /// **'转动转盘'**
+  String get reloc_step2_title;
+
+  /// No description provided for @reloc_step2_sub.
+  ///
+  /// In zh, this message translates to:
+  /// **'让车头朝向对上'**
+  String get reloc_step2_sub;
+
+  /// No description provided for @reloc_step3_title.
+  ///
+  /// In zh, this message translates to:
+  /// **'红点贴住墙后'**
+  String get reloc_step3_title;
+
+  /// No description provided for @reloc_step3_sub.
+  ///
+  /// In zh, this message translates to:
+  /// **'点「确认位置」'**
+  String get reloc_step3_sub;
+
+  /// No description provided for @reloc_hint1.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 1 步：点一下机器人现在真正所在的位置'**
+  String get reloc_hint1;
+
+  /// No description provided for @reloc_hint2.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 2 步：转动右边转盘，让红色雷达点和墙重合'**
+  String get reloc_hint2;
+
+  /// No description provided for @reloc_hint3.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 3 步：红点贴住墙了，点「确认位置」'**
+  String get reloc_hint3;
+
+  /// No description provided for @reloc_confirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认位置'**
+  String get reloc_confirm;
+
+  /// No description provided for @reloc_sent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已发送，等几秒看雷达点是否对上墙'**
+  String get reloc_sent;
+
   /// No description provided for @camera.
   ///
   /// In zh, this message translates to:
