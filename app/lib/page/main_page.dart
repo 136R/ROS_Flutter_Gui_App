@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:provider/provider.dart';
@@ -31,6 +34,79 @@ import 'package:ros_flutter_gui_app/provider/task_channel.dart';
 String _fmtSpeed(double v) {
   final s = v.toStringAsFixed(2);
   return s == '-0.00' ? '0.00' : s;
+}
+
+// 速度读数：里程计 100 Hz 直接刷新会乱跳，改成取最近 0.5 s 平均、每 0.25 s 刷新一次；
+// 宽度按最长读数（widest）撑开，数字位数变了也不挤动旁边的框
+class _SmoothedSpeedText extends StatefulWidget {
+  const _SmoothedSpeedText({
+    required this.speed,
+    required this.widest,
+    required this.format,
+  });
+
+  final ValueListenable<RobotSpeed> speed;
+  final String widest;
+  final String Function(double vx, double vw) format;
+
+  @override
+  State<_SmoothedSpeedText> createState() => _SmoothedSpeedTextState();
+}
+
+class _SmoothedSpeedTextState extends State<_SmoothedSpeedText> {
+  final List<(int, double, double)> _samples = [];
+  Timer? _timer;
+  double _vx = 0;
+  double _vw = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.speed.addListener(_onSpeed);
+    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    widget.speed.removeListener(_onSpeed);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _onSpeed() {
+    final s = widget.speed.value;
+    _samples.add((DateTime.now().millisecondsSinceEpoch, s.vx, s.vw));
+  }
+
+  void _refresh() {
+    final cutoff = DateTime.now().millisecondsSinceEpoch - 500;
+    _samples.removeWhere((e) => e.$1 < cutoff);
+    double vx, vw;
+    if (_samples.isEmpty) {
+      // 没新数据（断线时会被置 0）就显示最后一次的值
+      vx = widget.speed.value.vx;
+      vw = widget.speed.value.vw;
+    } else {
+      vx = _samples.fold(0.0, (a, e) => a + e.$2) / _samples.length;
+      vw = _samples.fold(0.0, (a, e) => a + e.$3) / _samples.length;
+    }
+    if (vx == _vx && vw == _vw) return;
+    setState(() {
+      _vx = vx;
+      _vw = vw;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.centerRight,
+      children: [
+        Opacity(opacity: 0, child: Text(widget.widest)),
+        Text(widget.format(_vx, _vw)),
+      ],
+    );
+  }
 }
 
 class MainFlamePage extends StatefulWidget {
@@ -555,13 +631,10 @@ class _MainFlamePageState extends State<MainFlamePage> {
                     color: Colors.green[400],
                   ),
                   backgroundColor: chipBackgroundColor,
-                  label: ValueListenableBuilder<RobotSpeed>(
-                    valueListenable:
-                        Provider.of<WsChannel>(context, listen: true)
-                            .robotSpeed_,
-                    builder: (context, speed, child) {
-                      return Text('${_fmtSpeed(speed.vx)} m/s');
-                    },
+                  label: _SmoothedSpeedText(
+                    speed: Provider.of<WsChannel>(context, listen: true).robotSpeed_,
+                    widest: '-0.00 m/s',
+                    format: (vx, vw) => '${_fmtSpeed(vx)} m/s',
                   ),
                 ),
               ),
@@ -571,14 +644,10 @@ class _MainFlamePageState extends State<MainFlamePage> {
                 child: RawChip(
                   avatar: const Icon(IconData(0xe680, fontFamily: "Speed")),
                   backgroundColor: chipBackgroundColor,
-                  label: ValueListenableBuilder<RobotSpeed>(
-                    valueListenable:
-                        Provider.of<WsChannel>(context, listen: true)
-                            .robotSpeed_,
-                    builder: (context, speed, child) {
-                      return Text(
-                          '${_fmtSpeed(rad2deg(speed.vw))} deg/s');
-                    },
+                  label: _SmoothedSpeedText(
+                    speed: Provider.of<WsChannel>(context, listen: true).robotSpeed_,
+                    widest: '-0.00 rad/s',
+                    format: (vx, vw) => '${_fmtSpeed(vw)} rad/s',
                   ),
                 ),
               ),

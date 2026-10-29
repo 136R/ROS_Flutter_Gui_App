@@ -395,9 +395,9 @@ class _SettingsPageState extends State<SettingsPage> {
         _buildSettingItem('robotIp', _settings['robotIp'] ?? '127.0.0.1'),
         _buildSettingItem('robotPort', _settings['robotPort'] ?? '8080'),
         _buildSettingItem('httpServerPort', _settings['httpServerPort'] ?? '8080'),
-        _buildSettingItem('MaxVx', _settings['MaxVx'] ?? '0.1'),
+        _buildSettingItem('MaxVx', _settings['MaxVx'] ?? '0.45'),
         _buildSettingItem('MaxVy', _settings['MaxVy'] ?? '0.1'),
-        _buildSettingItem('MaxVw', _settings['MaxVw'] ?? '0.3'),
+        _buildSettingItem('MaxVw', _settings['MaxVw'] ?? '1.6'),
         _buildSettingItem('robotSize', _settings['robotSize']?.toString() ?? '3.0'),
         _buildSettingItem('imagePort', _settings['imagePort'] ?? '8080'),
         _buildSettingItem(

@@ -306,6 +306,8 @@ class _TopologyLineLayerState extends State<_TopologyLineLayer> {
             width: (baseRobotSize + 90) * navScale,
             height: markerHeight,
             alignment: Alignment.center,
+            // 地图被双指转过时反向转回来，名字始终正立（圆盘是圆的，转不转一样）
+            rotate: true,
             child: GestureDetector(
               onTap: widget.onNavPointTap != null ? () => widget.onNavPointTap!(p) : null,
               child: Stack(

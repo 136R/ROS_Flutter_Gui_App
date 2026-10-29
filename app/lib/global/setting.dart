@@ -229,9 +229,9 @@ class Setting {
   void setDefaultCfgRos2() {
     prefs.setInt("tempConfig", TempConfigType.ROS2.index);
     prefs.setString('mapTopic', "map");
-    prefs.setString('MaxVx', "0.9");
+    prefs.setString('MaxVx', "0.45");
     prefs.setString('MaxVy', "0.9");
-    prefs.setString('MaxVw', "0.9");
+    prefs.setString('MaxVw', "1.6");
     prefs.setString('imagePort', "8080");
     prefs.setString('imageTopic', "/image_raw");
     prefs.setDouble('imageWidth', 640);
@@ -266,9 +266,9 @@ class Setting {
   void setDefaultCfgRos1() {
     prefs.setInt("tempConfig", TempConfigType.ROS1.index);
     prefs.setString('mapTopic', "map");
-    prefs.setString('MaxVx', "0.9");
+    prefs.setString('MaxVx', "0.45");
     prefs.setString('MaxVy', "0.9");
-    prefs.setString('MaxVw', "0.9");
+    prefs.setString('MaxVw', "1.6");
     prefs.setString('imagePort', "8080");
     prefs.setString('imageTopic', "/camera/rgb/image_raw");
     prefs.setDouble('imageWidth', 640);
@@ -731,7 +731,7 @@ class Setting {
 
   // 添加最大速度获取方法
   double get maxVx {
-    return double.parse(prefs.getString("MaxVx") ?? "0.1");
+    return double.parse(prefs.getString("MaxVx") ?? "0.45");
   }
 
   double get maxVy {
@@ -739,7 +739,7 @@ class Setting {
   }
 
   double get maxVw {
-    return double.parse(prefs.getString("MaxVw") ?? "0.3");
+    return double.parse(prefs.getString("MaxVw") ?? "1.6");
   }
 
   // 添加图像设置方法
