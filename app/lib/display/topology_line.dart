@@ -289,25 +289,40 @@ class _TopologyLineLayerState extends State<_TopologyLineLayer> {
     final baseRobotSize = globalSetting.robotSize.toDouble();
     final poseSize = baseRobotSize * navScale;
 
+    // 圆盘单独居中在坐标上（圆心=坐标），名字牌挂在圆盘上方，不参与居中
+    final markerHeight = poseSize * 2 + 48 * navScale;
+    final u = poseSize / 30;
+
     final markers = widget.points
-        .map((p) => Marker(
+        .map((p) {
+          final isSelected = widget.selectedNavPointName != null &&
+              widget.selectedNavPointName == p.name;
+          final isCharge = p.type == NavPointType.chargeStation;
+          // 名字牌底边到圆心：圆盘外圈（编辑态再让出虚线圈）+ 间隙
+          final labelLift =
+              ((isSelected ? 17 : 15) + (widget.isEditMode ? 8 : 4)) * u;
+          return Marker(
             point: widget.worldToLatLng(p.x, p.y),
             width: (baseRobotSize + 90) * navScale,
-            height: (baseRobotSize + 16) * navScale,
+            height: markerHeight,
             alignment: Alignment.center,
             child: GestureDetector(
               onTap: widget.onNavPointTap != null ? () => widget.onNavPointTap!(p) : null,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
                 children: [
                   PoseMarkerWidget(
                     size: poseSize,
                     theta: -p.theta,
                     type: PoseMarkerType.NavPoint,
-                    color: widget.selectedNavPointName != null &&
-                            widget.selectedNavPointName == p.name
-                        ? Colors.red
-                        : Colors.green,
+                    color: isSelected
+                        ? const Color(0xFFF58214)
+                        : isCharge
+                            ? const Color(0xFF1EA05A)
+                            : const Color(0xFF2176E6),
+                    isSelected: isSelected,
+                    isChargeStation: isCharge,
                     isEditMode: widget.isEditMode,
                     onThetaChanged: widget.onNavPointChanged != null
                         ? (theta) {
@@ -340,31 +355,43 @@ class _TopologyLineLayerState extends State<_TopologyLineLayer> {
                         ? () => widget.onNavPointMoveEnd!(p)
                         : null,
                   ),
-                  SizedBox(height: 2 * navScale),
-                  IgnorePointer(
-                    child: Text(
-                      p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 8 * navScale,
-                        color: Colors.white,
-                        height: 1.0,
-                        fontWeight: FontWeight.w600,
-                        shadows: [
-                          Shadow(
-                            offset: Offset(0, 1),
-                            blurRadius: 2,
-                            color: Color(0xCC000000),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: markerHeight / 2 + labelLift,
+                    child: Center(
+                      child: IgnorePointer(
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 5 * navScale,
+                            vertical: 2.5 * navScale,
                           ),
-                        ],
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xEBF58214)
+                                : const Color(0xD2202630),
+                            borderRadius: BorderRadius.circular(8 * navScale),
+                          ),
+                          child: Text(
+                            p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10 * navScale,
+                              color: Colors.white,
+                              height: 1.0,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-          ))
+          );
+        })
         .toList();
 
     return Stack(

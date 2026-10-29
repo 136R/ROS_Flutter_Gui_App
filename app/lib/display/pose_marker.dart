@@ -33,32 +33,60 @@ void _drawCenteredIcon(
   );
 }
 
-void _drawDirectionTriangle(
+// 地面圆盘：圆心即点位坐标；充电桩圆心画闪电，编辑态外加虚线圈表示可拖动。
+// 尺寸按 30px 基准设计，u 为缩放单位。
+void _drawNavPointDisc(
   Canvas canvas, {
   required double radius,
-  required double theta,
   required Color color,
+  required bool isSelected,
+  required bool isChargeStation,
+  required bool isEditMode,
 }) {
-  final dir = Offset(cos(theta), sin(theta));
-  final normal = Offset(-sin(theta), cos(theta));
+  final u = radius / 15;
+  final haloR = (isSelected ? 17 : 15) * u;
+  final coreR = (isSelected ? 9 : 8) * u;
 
-  final tangentPoint = dir * radius;
-  const halfBase = 10.0;
-  const height = 8.0;
-  final p1 = tangentPoint + normal * halfBase;
-  final p2 = tangentPoint - normal * halfBase;
-  final tip = tangentPoint + dir * height;
+  canvas.drawCircle(
+    Offset.zero,
+    haloR,
+    Paint()..color = color.withValues(alpha: isSelected ? 0.32 : 0.24),
+  );
+  canvas.drawCircle(
+    Offset.zero,
+    haloR,
+    Paint()
+      ..color = color.withValues(alpha: 0.5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = u,
+  );
+  canvas.drawCircle(
+    Offset(0, 1.2 * u),
+    coreR + u,
+    Paint()
+      ..color = Colors.black.withValues(alpha: 0.27)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, 1.5 * u),
+  );
+  canvas.drawCircle(Offset.zero, coreR + 2 * u, Paint()..color = Colors.white);
+  canvas.drawCircle(Offset.zero, coreR, Paint()..color = color);
+  if (isChargeStation) {
+    _drawCenteredIcon(canvas, Icons.bolt, color: Colors.white, size: coreR * 1.6);
+  } else {
+    canvas.drawCircle(Offset.zero, 2.6 * u, Paint()..color = Colors.white);
+  }
 
-  final path = Path()
-    ..moveTo(tip.dx, tip.dy)
-    ..lineTo(p1.dx, p1.dy)
-    ..lineTo(p2.dx, p2.dy)
-    ..close();
-
-  final paint = Paint()
-    ..color = color
-    ..style = PaintingStyle.fill;
-  canvas.drawPath(path, paint);
+  if (isEditMode) {
+    final dashPaint = Paint()
+      ..color = color.withValues(alpha: 0.9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6 * u;
+    final rect = Rect.fromCircle(center: Offset.zero, radius: haloR + 4 * u);
+    const n = 16;
+    const step = 2 * pi / n;
+    for (int i = 0; i < n; i++) {
+      canvas.drawArc(rect, i * step, step * 0.55, false, dashPaint);
+    }
+  }
 }
 
 class PoseMarkerPainter extends CustomPainter {
@@ -69,6 +97,8 @@ class PoseMarkerPainter extends CustomPainter {
     required this.isEditMode,
     required this.color,
     required this.count,
+    required this.isSelected,
+    required this.isChargeStation,
   });
 
   final double animationValue;
@@ -77,6 +107,8 @@ class PoseMarkerPainter extends CustomPainter {
   final bool isEditMode;
   final Color color;
   final int count;
+  final bool isSelected;
+  final bool isChargeStation;
 
   @override
   void paint(Canvas canvas, Size canvasSize) {
@@ -114,30 +146,18 @@ class PoseMarkerPainter extends CustomPainter {
         canvas.restore();
         break;
       case PoseMarkerType.NavPoint:
-        _drawCenteredIcon(
+        _drawNavPointDisc(
           canvas,
-          Icons.place,
+          radius: radius,
           color: color,
-          size: radius * 2.0,
+          isSelected: isSelected,
+          isChargeStation: isChargeStation,
+          isEditMode: isEditMode,
         );
         break;
     }
 
-    if (type == PoseMarkerType.NavPoint) {
-      if (isEditMode) {
-        final ringPaint = Paint()
-          ..color = Colors.green.withValues(alpha: 0.55)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0;
-        canvas.drawCircle(Offset.zero, radius, ringPaint);
-      }
-      _drawDirectionTriangle(
-        canvas,
-        radius: radius,
-        theta: theta,
-        color: Colors.blue,
-      );
-    } else if (isEditMode) {
+    if (type == PoseMarkerType.Robot && isEditMode) {
       final ringPaint = Paint()
         ..color = color.withValues(alpha: 0.6)
         ..style = PaintingStyle.stroke
@@ -160,7 +180,9 @@ class PoseMarkerPainter extends CustomPainter {
         oldDelegate.isEditMode != isEditMode ||
         oldDelegate.type != type ||
         oldDelegate.color != color ||
-        oldDelegate.count != count;
+        oldDelegate.count != count ||
+        oldDelegate.isSelected != isSelected ||
+        oldDelegate.isChargeStation != isChargeStation;
   }
 }
 
@@ -177,6 +199,8 @@ class PoseMarkerWidget extends StatefulWidget {
     this.color = const Color(0xFF0080ff),
     this.count = 2,
     this.isEditMode = false,
+    this.isSelected = false,
+    this.isChargeStation = false,
   });
 
   final double size;
@@ -189,6 +213,8 @@ class PoseMarkerWidget extends StatefulWidget {
   final Color color;
   final int count;
   final bool isEditMode;
+  final bool isSelected;
+  final bool isChargeStation;
 
   @override
   State<PoseMarkerWidget> createState() => _PoseMarkerWidgetState();
@@ -252,7 +278,9 @@ class _PoseMarkerWidgetState extends State<PoseMarkerWidget>
         behavior: HitTestBehavior.opaque,
         onPanStart: widget.isEditMode
             ? (details) {
-                if (_hitTestMoveArea(details.localPosition)) {
+                // 点位到达不看朝向，整块都只挪位置；机器人重定位仍可拖边角转向
+                if (widget.type == PoseMarkerType.NavPoint ||
+                    _hitTestMoveArea(details.localPosition)) {
                   _isMoving = true;
                   _isRotating = false;
                 } else {
@@ -300,6 +328,8 @@ class _PoseMarkerWidgetState extends State<PoseMarkerWidget>
               isEditMode: widget.isEditMode,
               color: widget.color,
               count: widget.count,
+              isSelected: widget.isSelected,
+              isChargeStation: widget.isChargeStation,
             ),
           ),
         ),
