@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ros_flutter_gui_app/provider/ws_channel.dart';
 import 'package:ros_flutter_gui_app/global/setting.dart';
+import 'package:ros_flutter_gui_app/global/fullscreen.dart';
 import 'package:toastification/toastification.dart';
 import 'package:ros_flutter_gui_app/language/l10n/gen/app_localizations.dart';
 
@@ -311,6 +312,8 @@ class _ConnectPageState extends State<ConnectPage>
   }
 
   Future<void> _handleConnect() async {
+    // 手机上顺便进全屏、锁横屏；必须在任何 await 之前，浏览器只认这一下点击
+    enterFullscreenLandscape();
     setState(() => _isConnecting = true);
     try {
       final String ip = _ipController.text.trim();

@@ -365,6 +365,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reloc_replace => 'Redo';
 
   @override
+  String get tap_to_restore_fullscreen =>
+      'Tap the screen to go full screen again';
+
+  @override
   String get camera => 'Camera';
 
   @override

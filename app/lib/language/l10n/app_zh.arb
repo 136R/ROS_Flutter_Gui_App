@@ -115,6 +115,7 @@
   "reloc_confirm": "确认位置",
   "reloc_sent": "已发送，等几秒看雷达点是否对上墙",
   "reloc_replace": "重选",
+  "tap_to_restore_fullscreen": "点一下屏幕恢复全屏",
   "camera": "相机",
   "manual_control": "手动控制",
   "emergency_stop": "急停",

@@ -24,6 +24,7 @@ import 'package:ros_flutter_gui_app/page/ssh_terminal_page.dart';
 import 'package:ros_flutter_gui_app/page/ssh_widgets.dart';
 import 'package:ros_flutter_gui_app/page/task_card.dart';
 import 'package:ros_flutter_gui_app/page/reloc_panel.dart';
+import 'package:ros_flutter_gui_app/global/fullscreen.dart';
 import 'package:ros_flutter_gui_app/provider/task_channel.dart';
 
 // 静止时里程计有 ±0.001 级噪声，toStringAsFixed 会显示成 -0.00，统一成 0.00
@@ -362,6 +363,37 @@ class _MainFlamePageState extends State<MainFlamePage> {
                   // 底部居中的任务卡（垃圾桶召唤状态 + 「我倒完了」按钮）。
                   // 待命时它自己整张隐藏，不占地方。
                   const TaskCard(),
+                  // 手机上退出了全屏（切后台、返回手势）：盖一层，第一下点击只用来恢复全屏，
+                  // 不落到地图上。没成功进过全屏（浏览器不支持）就不盖，免得点什么都被拦住
+                  ValueListenableBuilder<bool>(
+                    valueListenable: isFullscreen,
+                    builder: (context, full, _) {
+                      if (full || !fullscreenEverEntered) {
+                        return const SizedBox.shrink();
+                      }
+                      return Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: enterFullscreenLandscape,
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: Container(
+                              margin: const EdgeInsets.only(top: 56),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: const Color(0xE6202630),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Text(
+                                AppLocalizations.of(context)!.tap_to_restore_fullscreen,
+                                style: const TextStyle(color: Colors.white, fontSize: 13),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ],
               );
             },
@@ -892,11 +924,18 @@ class _MainFlamePageState extends State<MainFlamePage> {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       padding: const EdgeInsets.all(10),
     );
+    // 竖着放不下（手机横屏、浏览器地址栏占高度）就往左再排一列，停车始终在最右上角
     return Positioned(
       right: 10,
       top: 40,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      bottom: 10,
+      child: Wrap(
+        direction: Axis.vertical,
+        textDirection: TextDirection.rtl,
+        spacing: 6,
+        runSpacing: 6,
+        // rtl 下 start 是右边：每列都靠右对齐
+        crossAxisAlignment: WrapCrossAlignment.start,
         children: [
           // 停车：任何时候都显示（手动模式、没在导航时也在），原地停 + 清空任务队列
           _MapToolbarShell(
@@ -920,7 +959,6 @@ class _MainFlamePageState extends State<MainFlamePage> {
               },
             ),
           ),
-          const SizedBox(height: 6),
           _MapToolbarShell(
             theme,
             child: IconButton(
@@ -930,7 +968,6 @@ class _MainFlamePageState extends State<MainFlamePage> {
               onPressed: () => _openSettings(context),
             ),
           ),
-          const SizedBox(height: 6),
           _MapToolbarShell(
             theme,
             child: IconButton(
@@ -959,7 +996,6 @@ class _MainFlamePageState extends State<MainFlamePage> {
               tooltip: l10n.map_edit,
             ),
           ),
-          const SizedBox(height: 6),
           Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -1022,7 +1058,6 @@ class _MainFlamePageState extends State<MainFlamePage> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
           _MapToolbarShell(
             theme,
             child: IconButton(
@@ -1034,7 +1069,6 @@ class _MainFlamePageState extends State<MainFlamePage> {
               tooltip: l10n.zoom_in,
             ),
           ),
-          const SizedBox(height: 6),
           _MapToolbarShell(
             theme,
             child: IconButton(
@@ -1046,7 +1080,6 @@ class _MainFlamePageState extends State<MainFlamePage> {
               tooltip: l10n.zoom_out,
             ),
           ),
-          const SizedBox(height: 6),
           _MapToolbarShell(
             theme,
             child: IconButton(

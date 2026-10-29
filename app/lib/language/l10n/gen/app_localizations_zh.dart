@@ -357,6 +357,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reloc_replace => '重选';
 
   @override
+  String get tap_to_restore_fullscreen => '点一下屏幕恢复全屏';
+
+  @override
   String get camera => '相机';
 
   @override

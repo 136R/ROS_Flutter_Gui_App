@@ -794,6 +794,12 @@ abstract class AppLocalizations {
   /// **'重选'**
   String get reloc_replace;
 
+  /// No description provided for @tap_to_restore_fullscreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'点一下屏幕恢复全屏'**
+  String get tap_to_restore_fullscreen;
+
   /// No description provided for @camera.
   ///
   /// In zh, this message translates to:
