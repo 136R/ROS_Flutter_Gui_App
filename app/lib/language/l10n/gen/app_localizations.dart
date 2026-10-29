@@ -761,7 +761,7 @@ abstract class AppLocalizations {
   /// No description provided for @reloc_hint1.
   ///
   /// In zh, this message translates to:
-  /// **'第 1 步：点一下机器人现在真正所在的位置'**
+  /// **'第 1 步：拖动、缩放地图找到机器人，点一下它真正所在的位置'**
   String get reloc_hint1;
 
   /// No description provided for @reloc_hint2.
@@ -787,6 +787,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已发送，等几秒看雷达点是否对上墙'**
   String get reloc_sent;
+
+  /// No description provided for @reloc_replace.
+  ///
+  /// In zh, this message translates to:
+  /// **'重选'**
+  String get reloc_replace;
 
   /// No description provided for @camera.
   ///

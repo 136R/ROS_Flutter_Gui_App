@@ -344,7 +344,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reloc_step3_sub => 'Tap Confirm';
 
   @override
-  String get reloc_hint1 => 'Step 1: tap where the robot really is';
+  String get reloc_hint1 =>
+      'Step 1: drag or zoom to find the robot, then tap where it really is';
 
   @override
   String get reloc_hint2 =>
@@ -359,6 +360,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reloc_sent =>
       'Sent. Wait a few seconds and check the laser dots match the walls';
+
+  @override
+  String get reloc_replace => 'Redo';
 
   @override
   String get camera => 'Camera';

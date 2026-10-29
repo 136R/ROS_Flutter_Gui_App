@@ -13,6 +13,7 @@ class RelocPanel extends StatelessWidget {
     required this.onThetaChanged,
     required this.onCancel,
     required this.onConfirm,
+    required this.onReplace,
   });
 
   static const double width = 210;
@@ -22,6 +23,8 @@ class RelocPanel extends StatelessWidget {
   final ValueChanged<double> onThetaChanged;
   final VoidCallback onCancel;
   final VoidCallback onConfirm;
+  // 点第 1 步那一行：回到第 1 步重新选位置
+  final VoidCallback onReplace;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +70,8 @@ class RelocPanel extends StatelessWidget {
                     : i + 1 == step
                         ? _StepState.active
                         : _StepState.pending,
+                replaceLabel: i == 0 && placed ? l10n.reloc_replace : null,
+                onTap: i == 0 && placed ? onReplace : null,
               ),
             const SizedBox(height: 8),
             Opacity(
@@ -147,12 +152,16 @@ class _StepRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.state,
+    this.replaceLabel,
+    this.onTap,
   });
 
   final int index;
   final String title;
   final String subtitle;
   final _StepState state;
+  final String? replaceLabel;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -184,7 +193,7 @@ class _StepRow extends StatelessWidget {
         ),
     };
 
-    return Container(
+    final row = Container(
       margin: const EdgeInsets.only(bottom: 4),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
       decoration: BoxDecoration(
@@ -217,9 +226,15 @@ class _StepRow extends StatelessWidget {
               ],
             ),
           ),
+          if (replaceLabel != null) ...[
+            Icon(Icons.refresh, size: 14, color: primary),
+            Text(replaceLabel!, style: TextStyle(fontSize: 11, color: primary)),
+          ],
         ],
       ),
     );
+    if (onTap == null) return row;
+    return GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: row);
   }
 }
 

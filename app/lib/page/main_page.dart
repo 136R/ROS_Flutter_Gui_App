@@ -414,6 +414,7 @@ class _MainFlamePageState extends State<MainFlamePage> {
               theta: pose?.theta ?? 0,
               onThetaChanged: tileMap.setRelocTheta,
               onCancel: exitReloc,
+              onReplace: tileMap.relocBackToStep1,
               onConfirm: () {
                 final pose = tileMap.getRelocRobotPose();
                 Provider.of<WsChannel>(context, listen: false).sendRelocPose(pose);

@@ -45,7 +45,7 @@ class TileMap extends StatefulWidget {
   final bool followRobot;
   final bool enlargeNavPointMarkers;
   final String mapName;
-  // 重定位：机器人固定在可见区域中心，点地图=放位置，拖地图=微调
+  // 重定位：第 1 步拖/缩放地图找位置、点一下放机器人；之后地图锁住，只许缩放
   final bool relocMode;
   // 右侧被重定位面板遮住的宽度，可见区域中心据此左移
   final double relocRightInset;
@@ -424,22 +424,26 @@ class TileMapState extends State<TileMap> {
               },
               onTap: (tapPosition, latLng) {
                 if (widget.relocMode) {
-                  final world = latLngToWorld(meta, latLng);
-                  _relocPlaceAt(world.x, world.y);
+                  if (relocStep.value == 1) {
+                    final world = latLngToWorld(meta, latLng);
+                    _relocPlaceAt(world.x, world.y);
+                  }
                   return;
                 }
                 widget.onTap?.call();
                 _handleTap(latLng);
               },
               interactionOptions: InteractionOptions(
-                // 重定位时不让双指平移/旋转地图：位置只由单指拖动决定，朝向只由转盘决定
+                // 重定位第 1 步地图随便拖、缩放（不旋转）；放好位置后只许缩放，位置不再被手势改掉
                 flags: !widget.enableMapInteraction
                     ? InteractiveFlag.none
-                    : widget.relocMode
-                        ? InteractiveFlag.all &
-                            ~InteractiveFlag.pinchMove &
-                            ~InteractiveFlag.rotate
-                        : InteractiveFlag.all,
+                    : !widget.relocMode
+                        ? InteractiveFlag.all
+                        : relocStep.value == 1
+                            ? InteractiveFlag.all & ~InteractiveFlag.rotate
+                            : InteractiveFlag.pinchZoom |
+                                InteractiveFlag.scrollWheelZoom |
+                                InteractiveFlag.doubleTapZoom,
               ),
             ),
             children: [
@@ -686,7 +690,7 @@ class TileMapState extends State<TileMap> {
                 // 重定位时点到点位图标也算"放位置"，不弹点位信息
                 onNavPointTap: widget.relocMode
                     ? (p) {
-                        if (p != null) _relocPlaceAt(p.x, p.y);
+                        if (p != null && relocStep.value == 1) _relocPlaceAt(p.x, p.y);
                       }
                     : widget.onNavPointTap,
                 onRouteTap: widget.relocMode ? null : widget.onRouteTap,
@@ -865,15 +869,20 @@ class TileMapState extends State<TileMap> {
   void _enterReloc() {
     final pose = context.read<WsChannel>().robotPoseMap.value;
     relocPose.value = RobotPose(pose.x, pose.y, pose.theta);
-    relocStep.value = 1;
+    setState(() => relocStep.value = 1);
     _centerOnReloc();
   }
 
-  // 点中的位置就是机器人位置；再点一次就重新放，回到第 2 步
+  // 面板上点「重选」：回到第 1 步，地图又能拖
+  void relocBackToStep1() {
+    setState(() => relocStep.value = 1);
+  }
+
+  // 第 1 步点中的位置就是机器人位置，点完进入第 2 步、地图锁住
   void _relocPlaceAt(double x, double y) {
     final theta = relocPose.value?.theta ?? 0;
     relocPose.value = RobotPose(x, y, theta);
-    relocStep.value = 2;
+    setState(() => relocStep.value = 2);
     _centerOnReloc();
   }
 
@@ -889,24 +898,11 @@ class TileMapState extends State<TileMap> {
   }
 
   void _onRelocMapEvent(MapEvent event) {
-    final meta = _meta;
-    final p = relocPose.value;
-    if (meta == null || p == null) return;
-    final source = event.source;
-    if (source == MapEventSource.onDrag ||
-        source == MapEventSource.flingAnimationController) {
-      // 单指拖地图：机器人留在可见区域中心，位置跟着变
-      final camera = event.camera;
-      final center = Offset(
-        (camera.size.width - widget.relocRightInset) / 2,
-        camera.size.height / 2,
-      );
-      final world = latLngToWorld(meta, camera.screenOffsetToLatLng(center));
-      relocPose.value = RobotPose(world.x, world.y, p.theta);
-    } else if (event is MapEventScrollWheelZoom ||
+    if (relocStep.value == 1) return;
+    if (event is MapEventScrollWheelZoom ||
         event is MapEventDoubleTapZoomEnd ||
-        (event is MapEventMoveEnd && source == MapEventSource.multiFingerEnd)) {
-      // 缩放是绕手指/光标进行的，会把机器人带离中心；缩放完再拉回来
+        (event is MapEventMoveEnd && event.source == MapEventSource.multiFingerEnd)) {
+      // 第 2 步起只许缩放；缩放绕手指/光标进行会把机器人带离中心，缩放完再拉回来
       WidgetsBinding.instance.addPostFrameCallback((_) => _centerOnReloc());
     }
   }

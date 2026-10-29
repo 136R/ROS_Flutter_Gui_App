@@ -339,7 +339,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reloc_step3_sub => '点「确认位置」';
 
   @override
-  String get reloc_hint1 => '第 1 步：点一下机器人现在真正所在的位置';
+  String get reloc_hint1 => '第 1 步：拖动、缩放地图找到机器人，点一下它真正所在的位置';
 
   @override
   String get reloc_hint2 => '第 2 步：转动右边转盘，让红色雷达点和墙重合';
@@ -352,6 +352,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reloc_sent => '已发送，等几秒看雷达点是否对上墙';
+
+  @override
+  String get reloc_replace => '重选';
 
   @override
   String get camera => '相机';
