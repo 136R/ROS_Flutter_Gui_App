@@ -1615,6 +1615,192 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'添加'**
   String get ssh_quick_add_btn;
+
+  /// No description provided for @mapping_new_map.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建地图'**
+  String get mapping_new_map;
+
+  /// No description provided for @mapping_confirm_title.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始建新地图？'**
+  String get mapping_confirm_title;
+
+  /// No description provided for @mapping_confirm_body1.
+  ///
+  /// In zh, this message translates to:
+  /// **'导航和任务层会停掉，正在做的任务会被取消'**
+  String get mapping_confirm_body1;
+
+  /// No description provided for @mapping_confirm_body2.
+  ///
+  /// In zh, this message translates to:
+  /// **'建图时只能用摇杆开，自动限速 0.25 m/s、0.6 rad/s'**
+  String get mapping_confirm_body2;
+
+  /// No description provided for @mapping_confirm_body3.
+  ///
+  /// In zh, this message translates to:
+  /// **'每块地方来回走两遍，最后回到起点附近'**
+  String get mapping_confirm_body3;
+
+  /// No description provided for @mapping_confirm_body4.
+  ///
+  /// In zh, this message translates to:
+  /// **'没保存之前断电或重启，这次建的图会丢'**
+  String get mapping_confirm_body4;
+
+  /// No description provided for @mapping_start.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始建图'**
+  String get mapping_start;
+
+  /// No description provided for @mapping_switching.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在切换模式…'**
+  String get mapping_switching;
+
+  /// No description provided for @mapping_switching_note.
+  ///
+  /// In zh, this message translates to:
+  /// **'失败会自动退回导航模式，并在这里提示原因'**
+  String get mapping_switching_note;
+
+  /// No description provided for @mapping_banner.
+  ///
+  /// In zh, this message translates to:
+  /// **'建图模式 · 已开 {time} · 限速 0.25 m/s'**
+  String mapping_banner(Object time);
+
+  /// No description provided for @mapping_tip.
+  ///
+  /// In zh, this message translates to:
+  /// **'每块地方来回走两遍；最后回到起点附近，地图会自己对齐'**
+  String get mapping_tip;
+
+  /// No description provided for @mapping_cancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃建图'**
+  String get mapping_cancel;
+
+  /// No description provided for @mapping_save.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存地图'**
+  String get mapping_save;
+
+  /// No description provided for @mapping_finish.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成，开始导航'**
+  String get mapping_finish;
+
+  /// No description provided for @mapping_continue.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续建图'**
+  String get mapping_continue;
+
+  /// No description provided for @mapping_name_label.
+  ///
+  /// In zh, this message translates to:
+  /// **'地图名'**
+  String get mapping_name_label;
+
+  /// No description provided for @mapping_save_hint.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存要几秒到几十秒，期间先别开车。保存后可以继续建，也可以直接开始导航。'**
+  String get mapping_save_hint;
+
+  /// No description provided for @mapping_saving.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在保存…'**
+  String get mapping_saving;
+
+  /// No description provided for @mapping_name_empty.
+  ///
+  /// In zh, this message translates to:
+  /// **'地图名不能为空'**
+  String get mapping_name_empty;
+
+  /// No description provided for @mapping_name_reserved.
+  ///
+  /// In zh, this message translates to:
+  /// **'\"map\" 是保留名，换一个'**
+  String get mapping_name_reserved;
+
+  /// No description provided for @mapping_name_invalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'地图名不能含 /、.. 或空格'**
+  String get mapping_name_invalid;
+
+  /// No description provided for @mapping_name_exists.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经有一张叫这个名字的地图了，换一个'**
+  String get mapping_name_exists;
+
+  /// No description provided for @mapping_saved_title.
+  ///
+  /// In zh, this message translates to:
+  /// **'地图「{name}」已保存'**
+  String mapping_saved_title(Object name);
+
+  /// No description provided for @mapping_saved_finish_desc.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成，开始导航：切回导航模式并用这张新图。车现在的位置会自动带过去，不用重定位'**
+  String get mapping_saved_finish_desc;
+
+  /// No description provided for @mapping_saved_continue_desc.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续建图：留在建图模式补漏，补完要用新名字再存一次'**
+  String get mapping_saved_continue_desc;
+
+  /// No description provided for @mapping_cancel_title.
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃这次建图？'**
+  String get mapping_cancel_title;
+
+  /// No description provided for @mapping_cancel_body.
+  ///
+  /// In zh, this message translates to:
+  /// **'没保存的部分会丢掉。回到原来的地图后，要在 APP 上重定位一次。'**
+  String get mapping_cancel_body;
+
+  /// No description provided for @mapping_nav_ready.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切到新地图「{name}」，导航已就绪'**
+  String mapping_nav_ready(Object name);
+
+  /// No description provided for @mapping_no_points_hint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这张图还没有点位：点右边的地图编辑，先加 HOME，再加要去的点。加好之前召唤、归位用不了。'**
+  String get mapping_no_points_hint;
+
+  /// No description provided for @mapping_need_reloc.
+  ///
+  /// In zh, this message translates to:
+  /// **'已回到导航模式。车的位置没带过来，请先重定位'**
+  String get mapping_need_reloc;
+
+  /// No description provided for @mapping_robot_stopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停车'**
+  String get mapping_robot_stopped;
 }
 
 class _AppLocalizationsDelegate

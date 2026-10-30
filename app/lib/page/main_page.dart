@@ -29,6 +29,8 @@ import 'package:ros_flutter_gui_app/page/task_card.dart';
 import 'package:ros_flutter_gui_app/page/reloc_panel.dart';
 import 'package:ros_flutter_gui_app/global/fullscreen.dart';
 import 'package:ros_flutter_gui_app/provider/task_channel.dart';
+import 'package:ros_flutter_gui_app/provider/mapping_channel.dart';
+import 'package:ros_flutter_gui_app/page/mapping_panel.dart';
 
 // 静止时里程计有 ±0.001 级噪声，toStringAsFixed 会显示成 -0.00，统一成 0.00
 String _fmtSpeed(double v) {
@@ -122,6 +124,8 @@ class _MainFlamePageState extends State<MainFlamePage> {
   RouteInfo? _editingRouteInfo;
   bool _isRecoveringConnection = false;
   bool _sshRailExpanded = false;
+  ModeStatus? _lastModeStatus;
+  MappingChannel? _mappingChannel;
 
   // 相机相关变量
   Offset camPosition = Offset(30, 10); // 初始位置
@@ -141,6 +145,9 @@ class _MainFlamePageState extends State<MainFlamePage> {
       context.read<GlobalState>().loadLayerSettings();
       _setupDiagnosticListener();
       context.read<TaskChannel>().start();   // 1Hz 轮询任务层的 :8090
+      _mappingChannel = context.read<MappingChannel>()
+        ..status.addListener(_onModeStatus)
+        ..start();                           // 1Hz 轮询模式管家（经后端 /mode/status）
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -200,6 +207,47 @@ class _MainFlamePageState extends State<MainFlamePage> {
       _redirectToConnectPage();
     } finally {
       _isRecoveringConnection = false;
+    }
+  }
+
+  // 建图 / 导航模式切换的善后：报错、回到导航后重新加载新图并提示下一步
+  void _onModeStatus() {
+    final st = _mappingChannel?.status.value;
+    final prev = _lastModeStatus;
+    _lastModeStatus = st;
+    if (st == null || !mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    if (st.error.isNotEmpty && st.error != prev?.error) {
+      toastification.show(
+        context: context,
+        type: ToastificationType.error,
+        alignment: Alignment.topCenter,
+        title: Text(st.error),
+        autoCloseDuration: const Duration(seconds: 8),
+      );
+    }
+    if (prev == null || prev.isMapping == st.isMapping) return;
+    final globalState = context.read<GlobalState>();
+    if (globalState.mode.value == Mode.reloc) globalState.mode.value = Mode.normal;
+    if (st.isMapping) return;
+    _reloadData();
+    if (st.needReloc) {
+      toastification.show(
+        context: context,
+        type: ToastificationType.warning,
+        alignment: Alignment.topCenter,
+        title: Text(l10n.mapping_need_reloc),
+        autoCloseDuration: const Duration(seconds: 8),
+      );
+    } else if (prev.saved != null) {
+      toastification.show(
+        context: context,
+        type: ToastificationType.success,
+        alignment: Alignment.topCenter,
+        title: Text(l10n.mapping_nav_ready(prev.saved!)),
+        description: Text(l10n.mapping_no_points_hint),
+        autoCloseDuration: const Duration(seconds: 15),
+      );
     }
   }
 
@@ -321,6 +369,8 @@ class _MainFlamePageState extends State<MainFlamePage> {
       final componentName = errorWarning['componentName'] as String;
       final state = errorWarning['state'] as DiagnosticState;
       
+      // 建图时导航、任务层是故意停掉的，它们"超时未更新"的失活提示不弹
+      if (state.level == DiagnosticStatus.STALE && (_mappingChannel?.isMapping ?? false)) continue;
       // 只对错误、警告和失活状态显示toast
       if (state.level == DiagnosticStatus.ERROR || 
           state.level == DiagnosticStatus.WARN || 
@@ -386,7 +436,11 @@ class _MainFlamePageState extends State<MainFlamePage> {
     return Scaffold(
           body: ValueListenableBuilder<Mode>(
             valueListenable: globalState.mode,
-            builder: (context, mode, _) {
+            builder: (context, mode, _) => ValueListenableBuilder<ModeStatus?>(
+            valueListenable: context.read<MappingChannel>().status,
+            builder: (context, modeStatus, _) {
+              // 建图模式：只留建图用得到的东西（摇杆、停车、缩放、居中），导航相关的全藏起来
+              final mapping = modeStatus?.isMapping ?? false;
               return Stack(
                 children: [
                   TileMap(
@@ -418,12 +472,15 @@ class _MainFlamePageState extends State<MainFlamePage> {
                     },
                     selectedNavPointName: selectedNavPoint?.name,
                     followRobot: mode == Mode.robotFixedCenter,
-                    relocMode: mode == Mode.reloc,
+                    relocMode: !mapping && mode == Mode.reloc,
                     relocRightInset: RelocPanel.width + 24,
+                    liveMap: mapping,
                   ),
-                  _buildTopMenuBar(context, theme),
-                  _buildLeftToolbar(context, theme),
-                  if (mode != Mode.reloc) ...[
+                  if (!mapping) _buildTopMenuBar(context, theme),
+                  _buildLeftToolbar(context, theme, mapping: mapping),
+                  if (mapping)
+                    _buildRightToolbar(context, theme, mapping: true)
+                  else if (mode != Mode.reloc) ...[
                     _buildRightToolbar(context, theme),
                     Positioned(
                       top: 60,
@@ -432,13 +489,16 @@ class _MainFlamePageState extends State<MainFlamePage> {
                     ),
                   ] else
                     ..._buildRelocOverlay(context),
-                  _buildBottomControls(context, theme),
-                  _buildCameraWidget(context, theme),
+                  if (!mapping) _buildBottomControls(context, theme),
+                  if (!mapping) _buildCameraWidget(context, theme),
                   _buildGamepadWidget(context, theme),
-                  if (mode != Mode.reloc) _buildMapLegend(context, theme),
+                  if (mapping) Positioned.fill(child: MappingOverlay(status: modeStatus!)),
+                  if (!mapping && mode != Mode.reloc) _buildMapLegend(context, theme),
                   // 底部居中的任务卡（垃圾桶召唤状态 + 「我倒完了」按钮）。
                   // 待命时它自己整张隐藏，不占地方。
-                  const TaskCard(),
+                  if (!mapping) const TaskCard(),
+                  if (modeStatus != null && modeStatus.isSwitching)
+                    ModeSwitchingOverlay(status: modeStatus),
                   // 手机上退出了全屏（切后台、返回手势）：盖一层，第一下点击只用来恢复全屏，
                   // 不落到地图上。没成功进过全屏（浏览器不支持）就不盖，免得点什么都被拦住
                   ValueListenableBuilder<bool>(
@@ -473,6 +533,7 @@ class _MainFlamePageState extends State<MainFlamePage> {
                 ],
               );
             },
+          ),
           ),
         );
   }
@@ -756,7 +817,7 @@ class _MainFlamePageState extends State<MainFlamePage> {
     );
   }
 
-  Widget _buildLeftToolbar(BuildContext context, ThemeData theme) {
+  Widget _buildLeftToolbar(BuildContext context, ThemeData theme, {bool mapping = false}) {
     return Positioned(
       left: 10,
       top: 60,
@@ -766,6 +827,7 @@ class _MainFlamePageState extends State<MainFlamePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+          if (!mapping) ...[
           _MapToolbarShell(
             theme,
             child: IconButton(
@@ -834,6 +896,7 @@ class _MainFlamePageState extends State<MainFlamePage> {
             ),
           ),
           const SizedBox(height: 6),
+          ],
           _MapToolbarShell(
             theme,
             child: IconButton(
@@ -871,6 +934,23 @@ class _MainFlamePageState extends State<MainFlamePage> {
               },
             ),
           ),
+          if (!mapping) ...[
+            const SizedBox(height: 6),
+            // 新建地图：换场地时才用，确认后机器人切到建图模式
+            _MapToolbarShell(
+              theme,
+              child: IconButton(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.all(10),
+                ),
+                icon: Icon(Icons.add_location_alt_outlined, color: theme.iconTheme.color),
+                tooltip: AppLocalizations.of(context)!.mapping_new_map,
+                onPressed: () => confirmStartMapping(context),
+              ),
+            ),
+          ],
         ],
       ),
     ),
@@ -986,7 +1066,7 @@ class _MainFlamePageState extends State<MainFlamePage> {
     );
   }
 
-  Widget _buildRightToolbar(BuildContext context, ThemeData theme) {
+  Widget _buildRightToolbar(BuildContext context, ThemeData theme, {bool mapping = false}) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final ButtonStyle tbStyle = IconButton.styleFrom(
       minimumSize: const Size(44, 44),
@@ -1016,6 +1096,16 @@ class _MainFlamePageState extends State<MainFlamePage> {
               tooltip: l10n.stop_robot,
               onPressed: () async {
                 Provider.of<WsChannel>(context, listen: false).sendStopBurst();
+                if (mapping) {
+                  // 建图时任务层没在跑，只发零速
+                  toastification.show(
+                    context: context,
+                    alignment: Alignment.topCenter,
+                    title: Text(l10n.mapping_robot_stopped),
+                    autoCloseDuration: const Duration(seconds: 3),
+                  );
+                  return;
+                }
                 final ok = await context.read<TaskChannel>().stopAll();
                 if (!context.mounted) return;
                 // 弹在顶部中间：默认右上角会正好盖住这个按钮，3 秒内再按就按不到
@@ -1028,6 +1118,8 @@ class _MainFlamePageState extends State<MainFlamePage> {
               },
             ),
           ),
+          // 建图时设置、地图编辑、SSH 都用不上
+          if (!mapping) ...[
           _MapToolbarShell(
             theme,
             child: IconButton(
@@ -1127,6 +1219,7 @@ class _MainFlamePageState extends State<MainFlamePage> {
               ),
             ],
           ),
+          ],
           _MapToolbarShell(
             theme,
             child: IconButton(
@@ -1473,6 +1566,8 @@ class _MainFlamePageState extends State<MainFlamePage> {
   @override
   void dispose() {
     context.read<TaskChannel>().stop();
+    _mappingChannel?.status.removeListener(_onModeStatus);
+    _mappingChannel?.stop();
     super.dispose();
   }
 }

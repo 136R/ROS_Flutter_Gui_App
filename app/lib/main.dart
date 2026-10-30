@@ -11,6 +11,7 @@ import 'package:ros_flutter_gui_app/page/main_page.dart';
 import 'package:ros_flutter_gui_app/page/connect_page.dart';
 import 'package:ros_flutter_gui_app/provider/http_channel.dart';
 import 'package:ros_flutter_gui_app/provider/task_channel.dart';
+import 'package:ros_flutter_gui_app/provider/mapping_channel.dart';
 import 'package:ros_flutter_gui_app/provider/ws_channel.dart';
 import 'package:ros_flutter_gui_app/page/setting_page.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -42,6 +43,8 @@ void main() async {
     Provider<HttpChannel>(create: (_) => HttpChannel()),
     // 任务层（my_bot_task）自己的 HTTP 口，和 GUI 后端不是一个进程
     Provider<TaskChannel>(create: (_) => TaskChannel()),
+    // 建图 / 导航模式切换，走后端 /mode/* 转发给 dev_ws 的 robot_mode.py
+    Provider<MappingChannel>(create: (_) => MappingChannel()),
     ChangeNotifierProvider<GlobalState>(create: (_) => GlobalState()),
   ], child: MyApp()));
 }

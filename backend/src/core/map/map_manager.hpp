@@ -92,6 +92,8 @@ class MapManager {
   void UpdateDefaultMap(const OccupancyGridData& data);
   // 把内存里最新的实时地图写进 ~/.maps/map/（不受 5s 限流；内容没变就跳过）。
   void FlushDefaultMapMirror();
+  // 内存里最新的实时地图（建图时 APP 直接画它，不落盘）。fp 是内容指纹，前端用它做 304。
+  bool GetLatestDefaultMap(OccupancyGridData* out, size_t* fp);
   void SetFrameId(const std::string& frame_id) { frame_id_ = frame_id; }
   void SetTopoMapFileName(const std::string& name) { topo_map_file_name_ = name; }
   std::string GetFrameId() const { return frame_id_; }

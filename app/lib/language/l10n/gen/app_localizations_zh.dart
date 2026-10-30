@@ -802,4 +802,105 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ssh_quick_add_btn => '添加';
+
+  @override
+  String get mapping_new_map => '新建地图';
+
+  @override
+  String get mapping_confirm_title => '开始建新地图？';
+
+  @override
+  String get mapping_confirm_body1 => '导航和任务层会停掉，正在做的任务会被取消';
+
+  @override
+  String get mapping_confirm_body2 => '建图时只能用摇杆开，自动限速 0.25 m/s、0.6 rad/s';
+
+  @override
+  String get mapping_confirm_body3 => '每块地方来回走两遍，最后回到起点附近';
+
+  @override
+  String get mapping_confirm_body4 => '没保存之前断电或重启，这次建的图会丢';
+
+  @override
+  String get mapping_start => '开始建图';
+
+  @override
+  String get mapping_switching => '正在切换模式…';
+
+  @override
+  String get mapping_switching_note => '失败会自动退回导航模式，并在这里提示原因';
+
+  @override
+  String mapping_banner(Object time) {
+    return '建图模式 · 已开 $time · 限速 0.25 m/s';
+  }
+
+  @override
+  String get mapping_tip => '每块地方来回走两遍；最后回到起点附近，地图会自己对齐';
+
+  @override
+  String get mapping_cancel => '放弃建图';
+
+  @override
+  String get mapping_save => '保存地图';
+
+  @override
+  String get mapping_finish => '完成，开始导航';
+
+  @override
+  String get mapping_continue => '继续建图';
+
+  @override
+  String get mapping_name_label => '地图名';
+
+  @override
+  String get mapping_save_hint => '保存要几秒到几十秒，期间先别开车。保存后可以继续建，也可以直接开始导航。';
+
+  @override
+  String get mapping_saving => '正在保存…';
+
+  @override
+  String get mapping_name_empty => '地图名不能为空';
+
+  @override
+  String get mapping_name_reserved => '\"map\" 是保留名，换一个';
+
+  @override
+  String get mapping_name_invalid => '地图名不能含 /、.. 或空格';
+
+  @override
+  String get mapping_name_exists => '已经有一张叫这个名字的地图了，换一个';
+
+  @override
+  String mapping_saved_title(Object name) {
+    return '地图「$name」已保存';
+  }
+
+  @override
+  String get mapping_saved_finish_desc =>
+      '完成，开始导航：切回导航模式并用这张新图。车现在的位置会自动带过去，不用重定位';
+
+  @override
+  String get mapping_saved_continue_desc => '继续建图：留在建图模式补漏，补完要用新名字再存一次';
+
+  @override
+  String get mapping_cancel_title => '放弃这次建图？';
+
+  @override
+  String get mapping_cancel_body => '没保存的部分会丢掉。回到原来的地图后，要在 APP 上重定位一次。';
+
+  @override
+  String mapping_nav_ready(Object name) {
+    return '已切到新地图「$name」，导航已就绪';
+  }
+
+  @override
+  String get mapping_no_points_hint =>
+      '这张图还没有点位：点右边的地图编辑，先加 HOME，再加要去的点。加好之前召唤、归位用不了。';
+
+  @override
+  String get mapping_need_reloc => '已回到导航模式。车的位置没带过来，请先重定位';
+
+  @override
+  String get mapping_robot_stopped => '已停车';
 }

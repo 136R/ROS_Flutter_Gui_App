@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:ros_flutter_gui_app/global/setting.dart';
 import 'package:ros_flutter_gui_app/provider/global_state.dart';
 import 'package:ros_flutter_gui_app/provider/ws_channel.dart';
+import 'package:ros_flutter_gui_app/provider/mapping_channel.dart';
 
 class GamepadWidget extends StatefulWidget {
   GamepadWidget();
@@ -133,7 +134,11 @@ class _GamepadWidgetState extends State<GamepadWidget> {
                 mode: JoystickMode.all,
                 includeInitialAnimation: false,
                 listener: (details) {
-                  final max_vx = _safeConfigDouble('MaxVx', globalSetting.maxVx);
+                  // 建图模式固定慢速：开快了地图会糊、对不齐
+                  final mapping = Provider.of<MappingChannel>(context, listen: false).isMapping;
+                  final max_vx = mapping
+                      ? MappingChannel.mappingMaxVx
+                      : _safeConfigDouble('MaxVx', globalSetting.maxVx);
                   double vx = max_vx * details.y * -1;
                   Provider.of<WsChannel>(context, listen: false).setVx(vx);
 
@@ -155,7 +160,9 @@ class _GamepadWidgetState extends State<GamepadWidget> {
                 mode: JoystickMode.horizontal,
                 includeInitialAnimation: false,
                 listener: (details) {
-                  final max_vw = _safeConfigDouble('MaxVw', globalSetting.maxVw);
+                  final max_vw = Provider.of<MappingChannel>(context, listen: false).isMapping
+                      ? MappingChannel.mappingMaxVw
+                      : _safeConfigDouble('MaxVw', globalSetting.maxVw);
 
                   double vw = max_vw * details.x * -1;
                   Provider.of<WsChannel>(context, listen: false).setVw(vw);

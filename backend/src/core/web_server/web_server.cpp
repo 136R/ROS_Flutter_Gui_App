@@ -135,7 +135,7 @@ void WebServer::RunImpl(WebServerConfig config) {
     resp->addHeader("Access-Control-Allow-Origin", "*");
     resp->addHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     resp->addHeader(
-        "Access-Control-Allow-Headers", "Content-Type, Accept, Authorization");
+        "Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, If-None-Match");
   };
 
   auto json_cb = [&add_cors](std::function<void(const HttpResponsePtr&)>&& callback, const std::string& body,
@@ -663,6 +663,73 @@ void WebServer::RunImpl(WebServerConfig config) {
         std::string tiles_dir =
             current.empty() ? m->GetDefaultTilesDir() : m->GetTilesDir(current);
         serve_tile(tiles_dir, z, x, y, std::move(callback));
+      },
+      {Get});
+
+  // 建图 / 导航模式切换：原样转发给 dev_ws 的模式管家 robot_mode.py（只听 127.0.0.1:8091）。
+  // 异步等回复：HTTP 只有一个 IO 线程，同步等会卡住其他请求（存图时 save_map.sh 还要回调 /saveMapEdit）。
+  drogon::app().registerHandler(
+      "/mode/{action}",
+      [&json_cb](const HttpRequestPtr& req, std::function<void(const HttpResponsePtr&)>&& callback,
+          const std::string& action) {
+        if (action != "status") {
+          LOGGER_INFO("{} /mode/{}", req->getMethodString(), action);
+        }
+        auto fwd = drogon::HttpRequest::newHttpRequest();
+        fwd->setMethod(req->getMethod());
+        fwd->setPath("/" + action);
+        if (req->getMethod() == drogon::Post) {
+          fwd->setContentTypeCode(drogon::CT_APPLICATION_JSON);
+          fwd->setBody(std::string(req->getBody()));
+        }
+        auto client = drogon::HttpClient::newHttpClient("http://127.0.0.1:8091");
+        client->sendRequest(
+            fwd,
+            [client, callback = std::move(callback), &json_cb](
+                drogon::ReqResult r, const HttpResponsePtr& resp) mutable {
+              if (r != drogon::ReqResult::Ok || !resp) {
+                json_cb(std::move(callback), JsonErrorBody("模式管家没在跑（robot_mode.py）"),
+                    drogon::k503ServiceUnavailable);
+                return;
+              }
+              json_cb(std::move(callback), std::string(resp->getBody()), resp->statusCode());
+            },
+            10.0);
+      },
+      {Get, Post});
+
+  // 建图时的实时地图：内存里最新一帧 /map 编成整张 PNG，不落盘。内容没变回 304。
+  drogon::app().registerHandler(
+      "/mapping/live_map",
+      [&plain_cb, &add_cors](const HttpRequestPtr& req, std::function<void(const HttpResponsePtr&)>&& callback) {
+        OccupancyGridData map;
+        size_t fp = 0;
+        if (!MapManager::Instance()->GetLatestDefaultMap(&map, &fp)) {
+          plain_cb(std::move(callback), "no map yet", drogon::k503ServiceUnavailable);
+          return;
+        }
+        const std::string etag = "\"" + std::to_string(fp) + "\"";
+        auto resp = HttpResponse::newHttpResponse();
+        add_cors(resp);
+        resp->addHeader("ETag", etag);
+        resp->addHeader("Cache-Control", "no-cache");
+        resp->addHeader("Access-Control-Expose-Headers", "ETag, X-Map-Resolution, X-Map-Origin-X, X-Map-Origin-Y");
+        if (req->getHeader("if-none-match") == etag) {
+          resp->setStatusCode(drogon::k304NotModified);
+          callback(resp);
+          return;
+        }
+        std::string png;
+        if (!TilesMapGenerator().EncodeMapPng(map, &png)) {
+          plain_cb(std::move(callback), "encode failed", drogon::k500InternalServerError);
+          return;
+        }
+        resp->addHeader("X-Map-Resolution", std::to_string(map.resolution));
+        resp->addHeader("X-Map-Origin-X", std::to_string(map.origin_x));
+        resp->addHeader("X-Map-Origin-Y", std::to_string(map.origin_y));
+        resp->setContentTypeString("image/png");
+        resp->setBody(std::move(png));
+        callback(resp);
       },
       {Get});
 

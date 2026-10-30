@@ -536,6 +536,16 @@ void MapManager::FlushDefaultMapMirror() {
   }
 }
 
+bool MapManager::GetLatestDefaultMap(OccupancyGridData* out, size_t* fp) {
+  std::lock_guard<std::mutex> lock(default_map_mirror_mu_);
+  if (!has_latest_default_map_) {
+    return false;
+  }
+  *out = latest_default_map_;
+  *fp = DefaultMapFingerprint(latest_default_map_);
+  return true;
+}
+
 
 
 

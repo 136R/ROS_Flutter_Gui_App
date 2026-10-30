@@ -54,6 +54,25 @@ cv::Vec3b MapCellToBgr(int8_t cell, const MapTileStyle& style) {
 
 }  // namespace
 
+bool TilesMapGenerator::EncodeMapPng(const OccupancyGridData& map, std::string* png) const {
+  if (map.width == 0 || map.height == 0 || map.data.size() < size_t(map.width) * map.height) return false;
+  const MapTileStyle style = LoadMapTileStyle();
+  cv::Mat img(static_cast<int>(map.height), static_cast<int>(map.width), CV_8UC4);
+  for (uint32_t r = 0; r < map.height; ++r) {
+    const int8_t* src = &map.data[size_t(map.height - 1 - r) * map.width];
+    for (uint32_t c = 0; c < map.width; ++c) {
+      const int8_t cell = src[c];
+      const bool unknown = cell < 0 || cell > 100 || (cell > style.free_thresh && cell < style.occ_thresh);
+      const cv::Vec3b bgr = MapCellToBgr(cell, style);
+      img.at<cv::Vec4b>(r, c) = cv::Vec4b(bgr[0], bgr[1], bgr[2], unknown ? 0 : 255);
+    }
+  }
+  std::vector<uchar> buf;
+  if (!cv::imencode(".png", img, buf)) return false;
+  png->assign(buf.begin(), buf.end());
+  return true;
+}
+
 int TilesMapGenerator::GetMaxZoom(uint32_t width, uint32_t height, int extra_zoom_levels) const {
   uint32_t max_dim = std::max(width, height);
   if (max_dim <= kTileSize) return std::max(0, extra_zoom_levels);

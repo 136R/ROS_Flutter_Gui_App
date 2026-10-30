@@ -817,4 +817,115 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ssh_quick_add_btn => 'Add';
+
+  @override
+  String get mapping_new_map => 'New map';
+
+  @override
+  String get mapping_confirm_title => 'Start building a new map?';
+
+  @override
+  String get mapping_confirm_body1 =>
+      'Navigation and the task layer will stop; the current task is cancelled';
+
+  @override
+  String get mapping_confirm_body2 =>
+      'Drive with the joystick only, limited to 0.25 m/s and 0.6 rad/s';
+
+  @override
+  String get mapping_confirm_body3 =>
+      'Cover every area twice and finish near the starting point';
+
+  @override
+  String get mapping_confirm_body4 =>
+      'Power loss or a restart before saving loses this map';
+
+  @override
+  String get mapping_start => 'Start mapping';
+
+  @override
+  String get mapping_switching => 'Switching mode…';
+
+  @override
+  String get mapping_switching_note =>
+      'On failure it falls back to navigation and shows the reason here';
+
+  @override
+  String mapping_banner(Object time) {
+    return 'Mapping · $time · max 0.25 m/s';
+  }
+
+  @override
+  String get mapping_tip =>
+      'Cover every area twice; end near the start so the map closes';
+
+  @override
+  String get mapping_cancel => 'Discard';
+
+  @override
+  String get mapping_save => 'Save map';
+
+  @override
+  String get mapping_finish => 'Done, start navigating';
+
+  @override
+  String get mapping_continue => 'Keep mapping';
+
+  @override
+  String get mapping_name_label => 'Map name';
+
+  @override
+  String get mapping_save_hint =>
+      'Saving takes seconds to tens of seconds; don\'t drive meanwhile. Afterwards you can keep mapping or start navigating.';
+
+  @override
+  String get mapping_saving => 'Saving…';
+
+  @override
+  String get mapping_name_empty => 'Name can\'t be empty';
+
+  @override
+  String get mapping_name_reserved => '\"map\" is reserved, pick another name';
+
+  @override
+  String get mapping_name_invalid => 'Name can\'t contain /, .. or spaces';
+
+  @override
+  String get mapping_name_exists => 'A map with this name already exists';
+
+  @override
+  String mapping_saved_title(Object name) {
+    return 'Map \"$name\" saved';
+  }
+
+  @override
+  String get mapping_saved_finish_desc =>
+      'Done: switch back to navigation on the new map. The robot\'s position carries over, no relocalization needed';
+
+  @override
+  String get mapping_saved_continue_desc =>
+      'Keep mapping: fill gaps, then save again under a new name';
+
+  @override
+  String get mapping_cancel_title => 'Discard this mapping run?';
+
+  @override
+  String get mapping_cancel_body =>
+      'Unsaved progress is lost. Back on the previous map you need to relocalize once.';
+
+  @override
+  String mapping_nav_ready(Object name) {
+    return 'Switched to new map \"$name\", navigation ready';
+  }
+
+  @override
+  String get mapping_no_points_hint =>
+      'This map has no points yet: open Map Edit on the right, add HOME first, then the destinations. Summon and return won\'t work until then.';
+
+  @override
+  String get mapping_need_reloc =>
+      'Back in navigation mode. The robot\'s position didn\'t carry over, relocalize first';
+
+  @override
+  String get mapping_robot_stopped => 'Robot stopped';
 }

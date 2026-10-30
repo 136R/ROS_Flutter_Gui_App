@@ -12,6 +12,7 @@ import 'package:ros_flutter_gui_app/basic/topology_map.dart';
 import 'package:ros_flutter_gui_app/display/costmap.dart';
 import 'package:ros_flutter_gui_app/display/grid.dart' show WorldToLatLngFn;
 import 'package:ros_flutter_gui_app/display/laser.dart' hide WorldToLatLngFn;
+import 'package:ros_flutter_gui_app/display/live_map.dart';
 import 'package:ros_flutter_gui_app/display/path.dart';
 import 'package:ros_flutter_gui_app/display/pointcloud.dart' hide WorldToLatLngFn;
 import 'package:ros_flutter_gui_app/display/polygon.dart' hide WorldToLatLngFn;
@@ -20,6 +21,7 @@ import 'package:ros_flutter_gui_app/display/topology_line.dart' hide WorldToLatL
 import 'package:ros_flutter_gui_app/global/setting.dart';
 import 'package:ros_flutter_gui_app/provider/global_state.dart';
 import 'package:ros_flutter_gui_app/provider/http_channel.dart';
+import 'package:ros_flutter_gui_app/provider/mapping_channel.dart';
 import 'package:ros_flutter_gui_app/provider/ws_channel.dart';
 import 'package:ros_flutter_gui_app/language/l10n/gen/app_localizations.dart';
 
@@ -49,6 +51,8 @@ class TileMap extends StatefulWidget {
   final bool relocMode;
   // 右侧被重定位面板遮住的宽度，可见区域中心据此左移
   final double relocRightInset;
+  // 建图模式：不画瓦片和点位，改画实时地图（MappingChannel.liveMap）
+  final bool liveMap;
 
   const TileMap({
     super.key,
@@ -69,6 +73,7 @@ class TileMap extends StatefulWidget {
     this.mapName = '',
     this.relocMode = false,
     this.relocRightInset = 0,
+    this.liveMap = false,
   });
 
   @override
@@ -126,7 +131,7 @@ class TileMapState extends State<TileMap> {
     _syncRobotFollowListener();
     _syncTopologyListener();
     _syncManualRefreshListener();
-    if (oldWidget.mapName != widget.mapName) {
+    if (oldWidget.mapName != widget.mapName || oldWidget.liveMap != widget.liveMap) {
       // 画笔按上一张图的格子编号记录，带到新图会落在错误位置
       _obstacleEdits.clear();
       _obstacleStrokeOldEdits.clear();
@@ -154,7 +159,18 @@ class TileMapState extends State<TileMap> {
   }
 
   Future<void> _loadMetaByMapName() async {
-    if (_isLoadingMeta || !mounted) return;
+    if (!mounted) return;
+    if (widget.liveMap) {
+      setState(() {
+        _meta = liveMapMeta;
+        _error = null;
+        _currentMapName = '';
+      });
+      _topologyMap.value = TopologyMap(points: []);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _snapCameraToRobot(zoom: liveMapInitialZoom));
+      return;
+    }
+    if (_isLoadingMeta) return;
     _isLoadingMeta = true;
     try {
       final httpChannel = context.read<HttpChannel>();
@@ -169,13 +185,28 @@ class TileMapState extends State<TileMap> {
         globalSetting.tileServerUrl,
         mapName: targetMapName.isEmpty ? null : targetMapName,
       );
-      if (!mounted) return;
+      if (!mounted || widget.liveMap) return; // 加载途中进了建图模式，别把实时地图的坐标系盖掉
+      final fromLive = identical(_meta, liveMapMeta);
       setState(() {
         _meta = meta;
         _error = null;
         _currentMapName = targetMapName;
       });
       _topologyMap.value = topologyMap;
+      if (fromLive) {
+        // 刚从建图模式回来：相机还停在建图坐标系里（位置、缩放都不对），按新图整张重新取景
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _mapController.fitCamera(CameraFit.bounds(
+            bounds: LatLngBounds(
+              worldToLatLng(meta, meta.originX, meta.originY + meta.height * meta.resolution),
+              worldToLatLng(meta, meta.originX + meta.width * meta.resolution, meta.originY),
+            ),
+            padding: const EdgeInsets.all(24),
+            maxZoom: meta.maxZoom.toDouble(),
+          ));
+        });
+      }
       if (widget.followRobot) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _snapCameraToRobot(zoom: 6.0));
       }
@@ -351,7 +382,14 @@ class TileMapState extends State<TileMap> {
       meta.originX + meta.width * meta.resolution,
       meta.originY,
     );
-    final mapBounds = LatLngBounds(sw, ne);
+    var mapBounds = LatLngBounds(sw, ne);
+    if (widget.liveMap) {
+      // 建图坐标系是 205 m 的大方块，按它取景整张新图只剩几个像素；改成取景车周围 ±6 m
+      final p = _wsChannelRef?.robotPoseMap.value;
+      final cx = p?.x ?? 0;
+      final cy = p?.y ?? 0;
+      mapBounds = LatLngBounds(worldToLatLng(meta, cx - 6, cy - 6), worldToLatLng(meta, cx + 6, cy + 6));
+    }
 
     return ValueListenableBuilder<Mode>(
       valueListenable: context.read<GlobalState>().mode,
@@ -447,37 +485,38 @@ class TileMapState extends State<TileMap> {
               ),
             ),
             children: [
-              TileLayer(
-                // key 里**不能**放 _tileCacheBuster：它一变整个瓦片图层就连同 key 一起重建、
-                // 清空 fallback 缓存 → 小图(请求高 zoom 而瓦片只生成到 z=5)整图空白闪烁。
-                // 但 URL 里**必须**放：后端保存画笔后瓦片是原地重写的，URL 不变浏览器就一直
-                // 吃缓存、画笔不显示。所以 key 保持稳定、只让 URL 带上 ?_ts=。
-                // _tileCacheBuster 现在只在"地图保存成功"时变一次，不再有 5s 定时器。
-                key: ValueKey('tile_layer_$_currentMapName'),
-                keepBuffer: 8,
-                urlTemplate: _currentMapName.isNotEmpty
-                    ? '${globalSetting.tileServerUrl}/tiles/{map_name}/{z}/{x}/{y}.png?_ts=$_tileCacheBuster'
-                    : '${globalSetting.tileServerUrl}/tiles/{z}/{x}/{y}.png?_ts=$_tileCacheBuster',
-                additionalOptions: {'map_name': _currentMapName},
-                userAgentPackageName: 'ros_flutter_gui_app',
-                tileBounds: getTileBounds(),
-                tileProvider: NetworkTileProvider(
-                  cachingProvider: const DisabledMapCachingProvider(),
+              if (!widget.liveMap)
+                TileLayer(
+                  // key 里**不能**放 _tileCacheBuster：它一变整个瓦片图层就连同 key 一起重建、
+                  // 清空 fallback 缓存 → 小图(请求高 zoom 而瓦片只生成到 z=5)整图空白闪烁。
+                  // 但 URL 里**必须**放：后端保存画笔后瓦片是原地重写的，URL 不变浏览器就一直
+                  // 吃缓存、画笔不显示。所以 key 保持稳定、只让 URL 带上 ?_ts=。
+                  // _tileCacheBuster 现在只在"地图保存成功"时变一次，不再有 5s 定时器。
+                  key: ValueKey('tile_layer_$_currentMapName'),
+                  keepBuffer: 8,
+                  urlTemplate: _currentMapName.isNotEmpty
+                      ? '${globalSetting.tileServerUrl}/tiles/{map_name}/{z}/{x}/{y}.png?_ts=$_tileCacheBuster'
+                      : '${globalSetting.tileServerUrl}/tiles/{z}/{x}/{y}.png?_ts=$_tileCacheBuster',
+                  additionalOptions: {'map_name': _currentMapName},
+                  userAgentPackageName: 'ros_flutter_gui_app',
+                  tileBounds: getTileBounds(),
+                  tileProvider: NetworkTileProvider(
+                    cachingProvider: const DisabledMapCachingProvider(),
+                  ),
+                  tileBuilder: (context, child, tileImage) {
+                    if (tileImage.imageInfo?.image != null && !tileImage.loadError) {
+                      return RawImage(
+                        image: tileImage.imageInfo!.image,
+                        fit: BoxFit.fill,
+                        filterQuality: FilterQuality.none,
+                        opacity: tileImage.opacity == 1
+                            ? null
+                            : AlwaysStoppedAnimation(tileImage.opacity),
+                      );
+                    }
+                    return child;
+                  },
                 ),
-                tileBuilder: (context, child, tileImage) {
-                  if (tileImage.imageInfo?.image != null && !tileImage.loadError) {
-                    return RawImage(
-                      image: tileImage.imageInfo!.image,
-                      fit: BoxFit.fill,
-                      filterQuality: FilterQuality.none,
-                      opacity: tileImage.opacity == 1
-                          ? null
-                          : AlwaysStoppedAnimation(tileImage.opacity),
-                    );
-                  }
-                  return child;
-                },
-              ),
               _buildOverlayLayers(meta),
             ],
           ),
@@ -594,7 +633,16 @@ class TileMapState extends State<TileMap> {
       builder: (context, wsChannel, globalState, _) {
         final layers = <Widget>[];
 
-        if (globalState.isLayerVisible('localCostmap')) {
+        // 建图时导航已停：代价地图、路径、车身轮廓都是停之前最后一帧，不画
+        final nav = !widget.liveMap;
+        if (widget.liveMap) {
+          layers.add(ValueListenableBuilder<LiveMap?>(
+            valueListenable: context.read<MappingChannel>().liveMap,
+            builder: (_, m, __) => buildLiveMapLayer(m, toLatLng),
+          ));
+        }
+
+        if (nav && globalState.isLayerVisible('localCostmap')) {
           layers.add(ValueListenableBuilder(
             valueListenable: wsChannel.localCostmap,
             builder: (_, cm, ___) => buildLocalCostMapOverlayLayer(
@@ -609,7 +657,7 @@ class TileMapState extends State<TileMap> {
           layers.add(_buildObstacleEditLayer(meta, toLatLng));
         }
 
-        if (!widget.editMode && globalState.isLayerVisible('globalPath')) {
+        if (nav && !widget.editMode && globalState.isLayerVisible('globalPath')) {
           final pathColor = globalState.layerColorFor(
               'globalPath', const Color(0xFF2196F3));
           layers.add(ValueListenableBuilder<List<vm.Vector2>>(
@@ -621,7 +669,7 @@ class TileMapState extends State<TileMap> {
           ));
         }
 
-        if (!widget.editMode && globalState.isLayerVisible('localPath')) {
+        if (nav && !widget.editMode && globalState.isLayerVisible('localPath')) {
           final pathColor =
               globalState.layerColorFor('localPath', Colors.green);
           layers.add(ValueListenableBuilder<List<vm.Vector2>>(
@@ -633,7 +681,7 @@ class TileMapState extends State<TileMap> {
           ));
         }
 
-        if (!widget.editMode && globalState.isLayerVisible('tracePath')) {
+        if (nav && !widget.editMode && globalState.isLayerVisible('tracePath')) {
           final pathColor =
               globalState.layerColorFor('tracePath', Colors.yellow);
           layers.add(ValueListenableBuilder<List<vm.Vector2>>(
@@ -669,14 +717,14 @@ class TileMapState extends State<TileMap> {
             builder: (_, __, ___) => buildPointCloudLayer(wsChannel, toLatLng),
           ));
         }
-        if (!widget.editMode &&
+        if (nav && !widget.editMode &&
             globalState.isLayerVisible('robotFootprint')) {
           layers.add(ValueListenableBuilder<List<vm.Vector2>>(
             valueListenable: wsChannel.robotFootprint,
             builder: (_, __, ___) => buildRobotFootprintLayer(wsChannel, toLatLng),
           ));
         }
-        if (globalState.isLayerVisible('topology')) {
+        if (!widget.liveMap && globalState.isLayerVisible('topology')) {
           layers.add(ValueListenableBuilder(
             valueListenable: _topologyMap,
             builder: (_, topologyMap, ___) {
