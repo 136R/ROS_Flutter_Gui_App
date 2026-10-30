@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ros_flutter_gui_app/language/l10n/gen/app_localizations.dart';
 import 'package:ros_flutter_gui_app/provider/http_channel.dart';
+import 'package:ros_flutter_gui_app/provider/global_state.dart';
 import 'package:ros_flutter_gui_app/provider/mapping_channel.dart';
+import 'package:ros_flutter_gui_app/provider/ws_channel.dart';
 import 'package:toastification/toastification.dart';
 
 // APP 建图：入口确认框、建图中的横幅和底部按钮、保存框、切换进度。状态全在机器人那边
@@ -81,6 +83,11 @@ Future<void> confirmStartMapping(BuildContext context) async {
   if (err != null && context.mounted) _toastError(context, err);
 }
 
+void _stopManualControl(BuildContext context) {
+  context.read<WsChannel>().stopMunalCtrl();
+  context.read<GlobalState>().isManualCtrl.value = false;
+}
+
 Future<void> _confirmCancel(BuildContext context) async {
   final l10n = AppLocalizations.of(context)!;
   final ok = await showDialog<bool>(
@@ -95,11 +102,13 @@ Future<void> _confirmCancel(BuildContext context) async {
     ),
   );
   if (ok != true || !context.mounted) return;
+  _stopManualControl(context);
   final err = await context.read<MappingChannel>().cancel();
   if (err != null && context.mounted) _toastError(context, err);
 }
 
 Future<void> _finish(BuildContext context) async {
+  _stopManualControl(context);
   final err = await context.read<MappingChannel>().finish();
   if (err != null && context.mounted) _toastError(context, err);
 }

@@ -447,7 +447,9 @@ class _MainFlamePageState extends State<MainFlamePage> {
     
     final globalState = Provider.of<GlobalState>(context, listen: true);
     return Scaffold(
-          body: ValueListenableBuilder<Mode>(
+          body: ValueListenableBuilder<bool>(
+            valueListenable: globalState.isManualCtrl,
+            builder: (context, _, __) => ValueListenableBuilder<Mode>(
             valueListenable: globalState.mode,
             builder: (context, mode, _) => ValueListenableBuilder<ModeStatus?>(
             valueListenable: context.read<MappingChannel>().status,
@@ -546,6 +548,7 @@ class _MainFlamePageState extends State<MainFlamePage> {
                 ],
               );
             },
+          ),
           ),
           ),
         );
