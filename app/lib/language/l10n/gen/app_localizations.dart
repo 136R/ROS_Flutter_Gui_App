@@ -1801,6 +1801,59 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已停车'**
   String get mapping_robot_stopped;
+  /// No description provided for @mapping_entering.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在进入建图模式'**
+  String get mapping_entering;
+
+  /// No description provided for @mapping_step_stop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止导航、任务层和定位'**
+  String get mapping_step_stop;
+
+  /// No description provided for @mapping_step_start.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动建图程序'**
+  String get mapping_step_start;
+
+  /// No description provided for @mapping_step_map.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待第一帧地图'**
+  String get mapping_step_map;
+
+  /// No description provided for @mapping_switch_failed.
+  ///
+  /// In zh, this message translates to:
+  /// **'进入建图失败'**
+  String get mapping_switch_failed;
+
+  /// No description provided for @mapping_recovering.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在恢复导航模式…'**
+  String get mapping_recovering;
+
+  /// No description provided for @mapping_recovered.
+  ///
+  /// In zh, this message translates to:
+  /// **'已恢复导航模式，请先重定位'**
+  String get mapping_recovered;
+
+  /// No description provided for @mapping_recovery_failed.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复导航失败，请检查机器人日志'**
+  String get mapping_recovery_failed;
+
+  /// No description provided for @mapping_ready.
+  ///
+  /// In zh, this message translates to:
+  /// **'建图已就绪'**
+  String get mapping_ready;
 }
 
 class _AppLocalizationsDelegate

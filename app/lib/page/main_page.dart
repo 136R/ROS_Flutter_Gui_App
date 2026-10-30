@@ -230,7 +230,7 @@ class _MainFlamePageState extends State<MainFlamePage> {
       setState(() {});
     }
     final l10n = AppLocalizations.of(context)!;
-    if (st.error.isNotEmpty && st.error != prev?.error) {
+    if (st.error.isNotEmpty && st.error != prev?.error && st.mappingProgress?.failed != true) {
       toastification.show(
         context: context,
         type: ToastificationType.error,
@@ -510,8 +510,8 @@ class _MainFlamePageState extends State<MainFlamePage> {
                   // 底部居中的任务卡（垃圾桶召唤状态 + 「我倒完了」按钮）。
                   // 待命时它自己整张隐藏，不占地方。
                   if (!mapping) const TaskCard(),
-                  if (modeStatus != null && modeStatus.isSwitching)
-                    ModeSwitchingOverlay(status: modeStatus),
+                  if (modeStatus != null)
+                    ModeSwitchingOverlay(key: const ValueKey('mode-switching'), status: modeStatus),
                   // 手机上退出了全屏（切后台、返回手势）：盖一层，第一下点击只用来恢复全屏，
                   // 不落到地图上。没成功进过全屏（浏览器不支持）就不盖，免得点什么都被拦住
                   ValueListenableBuilder<bool>(

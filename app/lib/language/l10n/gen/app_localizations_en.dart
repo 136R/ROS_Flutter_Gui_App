@@ -928,4 +928,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapping_robot_stopped => 'Robot stopped';
+
+  @override
+  String get mapping_entering => 'Entering mapping mode';
+
+  @override
+  String get mapping_step_stop => 'Stop navigation, tasks and localization';
+
+  @override
+  String get mapping_step_start => 'Start mapping';
+
+  @override
+  String get mapping_step_map => 'Wait for the first map';
+
+  @override
+  String get mapping_switch_failed => 'Could not enter mapping mode';
+
+  @override
+  String get mapping_recovering => 'Restoring navigation mode…';
+
+  @override
+  String get mapping_recovered =>
+      'Navigation mode restored. Relocalize before use.';
+
+  @override
+  String get mapping_recovery_failed =>
+      'Could not restore navigation. Check robot logs.';
+
+  @override
+  String get mapping_ready => 'Mapping is ready';
 }

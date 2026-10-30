@@ -903,4 +903,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mapping_robot_stopped => '已停车';
+
+  @override
+  String get mapping_entering => '正在进入建图模式';
+
+  @override
+  String get mapping_step_stop => '停止导航、任务层和定位';
+
+  @override
+  String get mapping_step_start => '启动建图程序';
+
+  @override
+  String get mapping_step_map => '等待第一帧地图';
+
+  @override
+  String get mapping_switch_failed => '进入建图失败';
+
+  @override
+  String get mapping_recovering => '正在恢复导航模式…';
+
+  @override
+  String get mapping_recovered => '已恢复导航模式，请先重定位';
+
+  @override
+  String get mapping_recovery_failed => '恢复导航失败，请检查机器人日志';
+
+  @override
+  String get mapping_ready => '建图已就绪';
 }

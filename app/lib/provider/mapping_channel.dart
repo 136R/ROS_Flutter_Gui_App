@@ -16,6 +16,9 @@ class ModeStatus {
         saved = j['saved'] as String?,
         saveError = j['save_error'] as String? ?? '',
         mappingElapsedSec = (j['mapping_elapsed_sec'] as num?)?.toInt(),
+        mappingProgress = j['mapping_progress'] == null
+            ? null
+            : MappingProgress.fromJson(j['mapping_progress'] as Map<String, dynamic>),
         needReloc = j['need_reloc'] as bool? ?? false;
 
   final String mode; // navigation / mapping
@@ -25,10 +28,22 @@ class ModeStatus {
   final String? saved; // 这次建图最新存下的地图名
   final String saveError; // 上一次存图失败的原因
   final int? mappingElapsedSec; // 实机单调时钟计算的建图已用秒数
+  final MappingProgress? mappingProgress;
   final bool needReloc;
 
   bool get isMapping => mode == 'mapping';
   bool get isSwitching => busy == 'switching';
+}
+
+class MappingProgress {
+  MappingProgress.fromJson(Map<String, dynamic> j)
+      : stage = (j['stage'] as num).toInt(),
+        failed = j['failed'] as bool,
+        recovery = j['recovery'] as String?;
+
+  final int stage; // 0 停导航，1 起建图，2 等地图，3 完成
+  final bool failed;
+  final String? recovery;
 }
 
 /// 建图时的实时地图：后端把内存里最新一帧 /map 编成整张 PNG。

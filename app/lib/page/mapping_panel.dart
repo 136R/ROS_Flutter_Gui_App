@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ros_flutter_gui_app/language/l10n/gen/app_localizations.dart';
@@ -363,43 +365,132 @@ class _ElapsedText extends StatelessWidget {
 }
 
 /// 切换模式中：整屏遮住，显示机器人那边正在做哪一步。
-class ModeSwitchingOverlay extends StatelessWidget {
+class ModeSwitchingOverlay extends StatefulWidget {
   const ModeSwitchingOverlay({super.key, required this.status});
 
   final ModeStatus status;
 
   @override
+  State<ModeSwitchingOverlay> createState() => _ModeSwitchingOverlayState();
+}
+
+class _ModeSwitchingOverlayState extends State<ModeSwitchingOverlay> {
+  bool _dismissed = false;
+  bool _showCompleted = false;
+  Timer? _completionTimer;
+
+  @override
+  void didUpdateWidget(covariant ModeSwitchingOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.status.isSwitching && !oldWidget.status.isSwitching) _dismissed = false;
+    if (oldWidget.status.isSwitching && !widget.status.isSwitching &&
+        widget.status.isMapping && widget.status.mappingProgress?.stage == 3) {
+      _showCompleted = true;
+      _completionTimer?.cancel();
+      _completionTimer = Timer(const Duration(milliseconds: 500), () {
+        if (mounted) setState(() => _showCompleted = false);
+      });
+    } else if (widget.status.mappingProgress?.stage != 3) {
+      _completionTimer?.cancel();
+      _showCompleted = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _completionTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final status = widget.status;
+    final progress = status.mappingProgress;
+    final failed = progress?.failed ?? false;
+    if (!status.isSwitching && !_showCompleted && (!failed || _dismissed)) {
+      return const SizedBox.shrink();
+    }
     final l10n = AppLocalizations.of(context)!;
+    final steps = [l10n.mapping_step_stop, l10n.mapping_step_start, l10n.mapping_step_map];
+    final recoveryText = switch (progress?.recovery) {
+      'recovering' => l10n.mapping_recovering,
+      'recovered' => l10n.mapping_recovered,
+      'failed' => l10n.mapping_recovery_failed,
+      _ => null,
+    };
     return Positioned.fill(
-      child: AbsorbPointer(
-        child: Container(
-          color: Colors.black38,
-          alignment: Alignment.center,
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
+      child: Stack(children: [
+        const ModalBarrier(dismissible: false, color: Colors.black38),
+        SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
               child: SizedBox(
-                width: 340,
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    const SizedBox(
-                        width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)),
-                    const SizedBox(width: 10),
-                    Text(l10n.mapping_switching,
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-                  ]),
-                  const SizedBox(height: 12),
-                  Text(status.step, style: const TextStyle(fontSize: 14)),
-                  const SizedBox(height: 10),
-                  Text(l10n.mapping_switching_note,
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-                ]),
+                width: 400,
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.all(22),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(progress == null ? l10n.mapping_switching :
+                            failed ? l10n.mapping_switch_failed : l10n.mapping_entering,
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 16),
+                        if (progress == null)
+                          Row(children: [
+                            const SizedBox(width: 20, height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2.5)),
+                            const SizedBox(width: 12),
+                            Expanded(child: Text(status.step, style: const TextStyle(fontSize: 15))),
+                          ])
+                        else
+                          for (var i = 0; i < steps.length; i++)
+                            _stepRow(steps[i], i, progress),
+                        const SizedBox(height: 12),
+                        if (failed) ...[
+                          Text(status.error, style: const TextStyle(fontSize: 14, color: Colors.red)),
+                          const SizedBox(height: 12),
+                          if (recoveryText != null)
+                            Text(recoveryText, style: const TextStyle(fontSize: 14)),
+                          if (!status.isSwitching)
+                            Align(alignment: Alignment.centerRight,
+                              child: TextButton(onPressed: () => setState(() => _dismissed = true),
+                                  child: Text(l10n.close))),
+                        ] else
+                          Text(_showCompleted ? l10n.mapping_ready : l10n.mapping_switching_note,
+                              style: TextStyle(fontSize: 14, color: Colors.grey[700])),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
+      ]),
+    );
+  }
+
+  Widget _stepRow(String label, int index, MappingProgress progress) {
+    final done = index < progress.stage;
+    final failed = index == progress.stage && progress.failed;
+    final active = index == progress.stage && !progress.failed;
+    final color = done ? Colors.green : failed ? Colors.red : active ? _orange : Colors.grey;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(children: [
+        SizedBox(width: 22, height: 22, child: active
+            ? CircularProgressIndicator(strokeWidth: 2.5, color: color)
+            : Icon(done ? Icons.check_circle : failed ? Icons.error : Icons.radio_button_unchecked,
+                size: 22, color: color)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(label, style: TextStyle(fontSize: 15,
+            color: done || active || failed ? Colors.black87 : Colors.grey[600]))),
+      ]),
     );
   }
 }

@@ -390,5 +390,14 @@
   "@mapping_nav_ready": {"placeholders": {"name": {}}},
   "mapping_no_points_hint": "This map has no points yet: open Map Edit on the right, add HOME first, then the destinations. Summon and return won't work until then.",
   "mapping_need_reloc": "Back in navigation mode. The robot's position didn't carry over, relocalize first",
-  "mapping_robot_stopped": "Robot stopped"
+  "mapping_robot_stopped": "Robot stopped",
+  "mapping_entering": "Entering mapping mode",
+  "mapping_step_stop": "Stop navigation, tasks and localization",
+  "mapping_step_start": "Start mapping",
+  "mapping_step_map": "Wait for the first map",
+  "mapping_switch_failed": "Could not enter mapping mode",
+  "mapping_recovering": "Restoring navigation mode…",
+  "mapping_recovered": "Navigation mode restored. Relocalize before use.",
+  "mapping_recovery_failed": "Could not restore navigation. Check robot logs.",
+  "mapping_ready": "Mapping is ready"
 }

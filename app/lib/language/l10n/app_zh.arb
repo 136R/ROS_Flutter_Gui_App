@@ -390,5 +390,14 @@
   "@mapping_nav_ready": {"placeholders": {"name": {}}},
   "mapping_no_points_hint": "这张图还没有点位：点右边的地图编辑，先加 HOME，再加要去的点。加好之前召唤、归位用不了。",
   "mapping_need_reloc": "已回到导航模式。车的位置没带过来，请先重定位",
-  "mapping_robot_stopped": "已停车"
+  "mapping_robot_stopped": "已停车",
+  "mapping_entering": "正在进入建图模式",
+  "mapping_step_stop": "停止导航、任务层和定位",
+  "mapping_step_start": "启动建图程序",
+  "mapping_step_map": "等待第一帧地图",
+  "mapping_switch_failed": "进入建图失败",
+  "mapping_recovering": "正在恢复导航模式…",
+  "mapping_recovered": "已恢复导航模式，请先重定位",
+  "mapping_recovery_failed": "恢复导航失败，请检查机器人日志",
+  "mapping_ready": "建图已就绪"
 }
