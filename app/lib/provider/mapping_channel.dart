@@ -15,7 +15,7 @@ class ModeStatus {
         error = j['error'] as String? ?? '',
         saved = j['saved'] as String?,
         saveError = j['save_error'] as String? ?? '',
-        mappingSince = (j['mapping_since'] as num?)?.toDouble(),
+        mappingElapsedSec = (j['mapping_elapsed_sec'] as num?)?.toInt(),
         needReloc = j['need_reloc'] as bool? ?? false;
 
   final String mode; // navigation / mapping
@@ -24,7 +24,7 @@ class ModeStatus {
   final String error;
   final String? saved; // 这次建图最新存下的地图名
   final String saveError; // 上一次存图失败的原因
-  final double? mappingSince; // 建图开始时刻（epoch 秒）
+  final int? mappingElapsedSec; // 实机单调时钟计算的建图已用秒数
   final bool needReloc;
 
   bool get isMapping => mode == 'mapping';

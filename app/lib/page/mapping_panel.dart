@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ros_flutter_gui_app/language/l10n/gen/app_localizations.dart';
@@ -277,7 +275,7 @@ class MappingOverlay extends StatelessWidget {
             color: _orange,
             alignment: Alignment.center,
             child: _ElapsedText(
-              since: status.mappingSince,
+              seconds: status.mappingElapsedSec ?? 0,
               builder: (t) => Text(
                 l10n.mapping_banner(t),
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
@@ -351,40 +349,16 @@ class MappingOverlay extends StatelessWidget {
   }
 }
 
-class _ElapsedText extends StatefulWidget {
-  const _ElapsedText({required this.since, required this.builder});
+class _ElapsedText extends StatelessWidget {
+  const _ElapsedText({required this.seconds, required this.builder});
 
-  final double? since;
+  final int seconds;
   final Widget Function(String) builder;
 
   @override
-  State<_ElapsedText> createState() => _ElapsedTextState();
-}
-
-class _ElapsedTextState extends State<_ElapsedText> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final since = widget.since;
-    var secs = since == null
-        ? 0
-        : (DateTime.now().millisecondsSinceEpoch / 1000 - since).round();
-    if (secs < 0) secs = 0; // 手机和机器人的钟不一定对得上
-    final t = '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';
-    return widget.builder(t);
+    final t = '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+    return builder(t);
   }
 }
 

@@ -214,8 +214,21 @@ class _MainFlamePageState extends State<MainFlamePage> {
   void _onModeStatus() {
     final st = _mappingChannel?.status.value;
     final prev = _lastModeStatus;
-    _lastModeStatus = st;
     if (st == null || !mounted) return;
+    _lastModeStatus = st;
+    if (st.isMapping && prev?.isMapping != true) {
+      final globalState = context.read<GlobalState>();
+      final wsChannel = context.read<WsChannel>();
+      wsChannel.setVx(0);
+      wsChannel.setVy(0);
+      wsChannel.setVw(0);
+      if (!globalState.isManualCtrl.value) {
+        globalState.isManualCtrl.value = true;
+        wsChannel.startMunalCtrl();
+      }
+      if (globalState.mode.value == Mode.reloc) globalState.mode.value = Mode.normal;
+      setState(() {});
+    }
     final l10n = AppLocalizations.of(context)!;
     if (st.error.isNotEmpty && st.error != prev?.error) {
       toastification.show(
