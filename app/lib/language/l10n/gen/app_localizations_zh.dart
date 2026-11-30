@@ -360,6 +360,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tap_to_restore_fullscreen => '点一下屏幕恢复全屏';
 
   @override
+  String get manual_landscape_hint => '无法自动切换横屏，请关闭竖屏锁定，并将手机横放。';
+
+  @override
   String get camera => '相机';
 
   @override

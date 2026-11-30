@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:flutter/foundation.dart';
 import 'package:web/web.dart' as web;
@@ -10,14 +11,14 @@ bool get isTouchPrimary => web.window.matchMedia('(pointer: coarse)').matches;
 final ValueNotifier<bool> isFullscreen =
     ValueNotifier(web.document.fullscreenElement != null);
 
-/// 本次打开页面后成功进过全屏，才说明浏览器支持；退出后才提示恢复
+/// 全屏成功后才提示恢复；恢复失败时取消提示，避免一直遮挡地图
 bool fullscreenEverEntered = false;
 
 bool _listening = false;
 
-/// 必须在用户点击的处理里直接调用：浏览器只认用户手势触发的全屏
-void enterFullscreenLandscape() {
-  if (!isTouchPrimary) return;
+/// 必须在用户点击时直接调用，返回 false 表示需要手动旋转手机
+Future<bool> enterFullscreenLandscape() async {
+  if (!isTouchPrimary) return true;
   if (!_listening) {
     _listening = true;
     web.document.addEventListener(
@@ -27,19 +28,33 @@ void enterFullscreenLandscape() {
       }).toJS,
     );
   }
-  final root = web.document.documentElement;
-  if (root == null || web.document.fullscreenElement != null) return;
-  _lockAfter(root.requestFullscreen().toDart);
-}
-
-Future<void> _lockAfter(Future<JSAny?> request) async {
   try {
-    await request;
-    fullscreenEverEntered = true;
-    isFullscreen.value = true;
-    // 锁方向只在全屏下有效；系统没开自动旋转也会转成横屏
+    final root = web.document.documentElement;
+    if (root == null) return false;
+    if (web.document.fullscreenElement == null) {
+      if (!root.getProperty<JSAny?>('requestFullscreen'.toJS).isA<JSFunction>()) {
+        throw UnsupportedError('Fullscreen API unavailable');
+      }
+      await root.requestFullscreen().toDart;
+    }
+    final full = web.document.fullscreenElement != null;
+    fullscreenEverEntered = full;
+    isFullscreen.value = full;
+    if (!full) return false;
+
+    final orientation =
+        web.window.screen.getProperty<JSObject?>('orientation'.toJS);
+    if (orientation == null ||
+        !orientation.getProperty<JSAny?>('lock'.toJS).isA<JSFunction>()) {
+      return false;
+    }
     await web.window.screen.orientation.lock('landscape').toDart;
+    return true;
   } catch (_) {
-    // 浏览器不支持全屏或锁方向（如 iPhone）时静默跳过
+    if (web.document.fullscreenElement == null) {
+      fullscreenEverEntered = false;
+      isFullscreen.value = false;
+    }
+    return false;
   }
 }

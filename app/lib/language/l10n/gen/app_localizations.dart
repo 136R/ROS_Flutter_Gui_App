@@ -800,6 +800,12 @@ abstract class AppLocalizations {
   /// **'点一下屏幕恢复全屏'**
   String get tap_to_restore_fullscreen;
 
+  /// No description provided for @manual_landscape_hint.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法自动切换横屏，请关闭竖屏锁定，并将手机横放。'**
+  String get manual_landscape_hint;
+
   /// No description provided for @camera.
   ///
   /// In zh, this message translates to:
@@ -1801,6 +1807,7 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已停车'**
   String get mapping_robot_stopped;
+
   /// No description provided for @mapping_entering.
   ///
   /// In zh, this message translates to:

@@ -1,6 +1,6 @@
 /// my_bot_task 的 GET /task/status 返回的东西。
 ///
-/// 契约定义在 dev_ws/src/my_bot_task/docs/README.md。字段变了要两边一起改。
+/// 契约定义在 ROS 侧 my_bot 仓库的 my_bot_task/scripts/task_manager.py（文件头说明）。字段变了要两边一起改。
 class TaskStatus {
   /// IDLE / NAVIGATING / WAITING / RETURNING / STOPPED
   final String state;

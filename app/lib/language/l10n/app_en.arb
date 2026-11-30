@@ -116,6 +116,7 @@
   "reloc_sent": "Sent. Wait a few seconds and check the laser dots match the walls",
   "reloc_replace": "Redo",
   "tap_to_restore_fullscreen": "Tap the screen to go full screen again",
+  "manual_landscape_hint": "Unable to switch to landscape automatically. Turn off portrait orientation lock and rotate your phone.",
   "camera": "Camera",
   "manual_control": "Manual Control",
   "emergency_stop": "Emergency Stop",

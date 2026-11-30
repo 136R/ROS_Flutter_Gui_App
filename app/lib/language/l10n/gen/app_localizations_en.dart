@@ -369,6 +369,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap the screen to go full screen again';
 
   @override
+  String get manual_landscape_hint =>
+      'Unable to switch to landscape automatically. Turn off portrait orientation lock and rotate your phone.';
+
+  @override
   String get camera => 'Camera';
 
   @override

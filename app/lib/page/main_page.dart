@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:oktoast/oktoast.dart';
 import 'package:provider/provider.dart';
 import 'package:ros_flutter_gui_app/display/tile_map.dart';
 import 'package:ros_flutter_gui_app/provider/global_state.dart';
@@ -525,7 +526,23 @@ class _MainFlamePageState extends State<MainFlamePage> {
                       return Positioned.fill(
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: enterFullscreenLandscape,
+                          onTap: () async {
+                            final manualRotationHint = AppLocalizations.of(context)!
+                                .manual_landscape_hint;
+                            final success = await enterFullscreenLandscape();
+                            if (!mounted) return;
+                            if (!success) {
+                              setState(() {});
+                              showToast(manualRotationHint,
+                                  duration: const Duration(seconds: 5),
+                                  textStyle: const TextStyle(
+                                    fontFamily: 'Roboto',
+                                    fontFamilyFallback: ['DroidSansFallback'],
+                                    fontSize: 15,
+                                    color: Colors.white,
+                                  ));
+                            }
+                          },
                           child: Align(
                             alignment: Alignment.topCenter,
                             child: Container(

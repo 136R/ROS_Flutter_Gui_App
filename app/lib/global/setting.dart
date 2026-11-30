@@ -488,7 +488,7 @@ class Setting {
 
   String get robotIp {
     final p = _prefsOrNull;
-    return p?.getString("robotIp") ?? "127.0.0.1";
+    return p?.getString("robotIp") ?? "10.42.0.1";
   }
 
   String get httpServerPort {
@@ -515,7 +515,7 @@ class Setting {
 
   /// 任务层（ROS 侧的 my_bot_task）的 HTTP 口。
   /// 和 GUI 后端(8080)【不是同一个进程】—— 任务层自己开的口，见
-  /// dev_ws/src/my_bot_task/docs/README.md。
+  /// ROS 侧 my_bot 仓库的 my_bot_task/scripts/task_manager.py。
   String get taskServerPort {
     final p = _prefsOrNull;
     return p?.getString("taskServerPort") ?? "8090";

@@ -666,7 +666,7 @@ void WebServer::RunImpl(WebServerConfig config) {
       },
       {Get});
 
-  // 建图 / 导航模式切换：原样转发给 dev_ws 的模式管家 robot_mode.py（只听 127.0.0.1:8091）。
+  // 建图 / 导航模式切换：原样转发给 ROS 侧的模式管家 robot_mode.py（my_bot_hw/autostart/）（只听 127.0.0.1:8091）。
   // 异步等回复：HTTP 只有一个 IO 线程，同步等会卡住其他请求（存图时 save_map.sh 还要回调 /saveMapEdit）。
   drogon::app().registerHandler(
       "/mode/{action}",
@@ -736,6 +736,8 @@ void WebServer::RunImpl(WebServerConfig config) {
   const std::string doc_root = ResolvedDocumentRoot(config);
   if (fs::is_directory(doc_root)) {
     drogon::app().setDocumentRoot(doc_root);
+    drogon::app().setStaticFilesCacheTime(-1);
+    drogon::app().setStaticFileHeaders({{"Vary", "Accept-Encoding"}});
     drogon::app().setFileTypes({"html", "htm", "js", "mjs", "css", "json", "png", "jpg", "jpeg", "gif",
         "svg", "ico", "wasm", "txt", "map", "woff", "woff2", "ttf", "eot", "otf", "webmanifest"});
     drogon::app().setDefaultHandler(

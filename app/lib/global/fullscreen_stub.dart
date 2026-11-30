@@ -6,4 +6,4 @@ final ValueNotifier<bool> isFullscreen = ValueNotifier(false);
 
 bool fullscreenEverEntered = false;
 
-void enterFullscreenLandscape() {}
+Future<bool> enterFullscreenLandscape() async => true;

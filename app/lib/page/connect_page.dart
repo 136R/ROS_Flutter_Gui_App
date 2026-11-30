@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:ui';
+
+import 'package:oktoast/oktoast.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +21,7 @@ class ConnectPage extends StatefulWidget {
 class _ConnectPageState extends State<ConnectPage>
     with TickerProviderStateMixin {
   final TextEditingController _ipController =
-      TextEditingController(text: '127.0.0.1');
+      TextEditingController(text: '10.42.0.1');
   final TextEditingController _portController =
       TextEditingController(text: '8080');
   bool _isConnecting = false;
@@ -313,7 +316,20 @@ class _ConnectPageState extends State<ConnectPage>
 
   Future<void> _handleConnect() async {
     // 手机上顺便进全屏、锁横屏；必须在任何 await 之前，浏览器只认这一下点击
-    enterFullscreenLandscape();
+    final manualRotationHint =
+        AppLocalizations.of(context)!.manual_landscape_hint;
+    unawaited(enterFullscreenLandscape().then((success) {
+      if (!success) {
+        showToast(manualRotationHint,
+            duration: const Duration(seconds: 5),
+            textStyle: const TextStyle(
+              fontFamily: 'Roboto',
+              fontFamilyFallback: ['DroidSansFallback'],
+              fontSize: 15,
+              color: Colors.white,
+            ));
+      }
+    }));
     setState(() => _isConnecting = true);
     try {
       final String ip = _ipController.text.trim();

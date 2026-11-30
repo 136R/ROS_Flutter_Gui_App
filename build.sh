@@ -47,6 +47,7 @@ if ! command -v flutter >/dev/null 2>&1; then
 fi
 
 (cd "${APP}" && flutter pub get && flutter gen-l10n && flutter build web)
+python3 -I "${APP}/tool/compress_web.py" "${APP}/build/web"
 echo "[build] Flutter web done (${APP}/build/web)"
 
 INSTALL_BIN_DIST="${BACKEND}/src/app/install/bin/dist"

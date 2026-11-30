@@ -6,7 +6,7 @@ import 'package:flutter/painting.dart';
 import 'package:http/http.dart' as http;
 import 'package:ros_flutter_gui_app/global/setting.dart';
 
-/// 模式管家（dev_ws 的 robot_mode.py）的状态，经后端 /mode/status 转发。
+/// 模式管家（ROS 侧 my_bot_hw/autostart/robot_mode.py）的状态，经后端 /mode/status 转发。
 class ModeStatus {
   ModeStatus.fromJson(Map<String, dynamic> j)
       : mode = j['mode'] as String? ?? 'navigation',

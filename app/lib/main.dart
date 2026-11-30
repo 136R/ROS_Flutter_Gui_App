@@ -43,7 +43,7 @@ void main() async {
     Provider<HttpChannel>(create: (_) => HttpChannel()),
     // 任务层（my_bot_task）自己的 HTTP 口，和 GUI 后端不是一个进程
     Provider<TaskChannel>(create: (_) => TaskChannel()),
-    // 建图 / 导航模式切换，走后端 /mode/* 转发给 dev_ws 的 robot_mode.py
+    // 建图 / 导航模式切换，走后端 /mode/* 转发给 ROS 侧的 robot_mode.py（my_bot_hw/autostart/）
     Provider<MappingChannel>(create: (_) => MappingChannel()),
     ChangeNotifierProvider<GlobalState>(create: (_) => GlobalState()),
   ], child: MyApp()));
@@ -138,6 +138,8 @@ class _MyAppState extends State<MyApp> {
       themeMode: ThemeMode.light,
       theme: ThemeData(
         brightness: Brightness.light,
+        fontFamily: 'Roboto',
+        fontFamilyFallback: const ['DroidSansFallback'],
         colorScheme: ColorScheme.fromSwatch().copyWith(
           primary: Colors.blue,
           secondary: Colors.blue[50],
