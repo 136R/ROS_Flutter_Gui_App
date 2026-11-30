@@ -49,6 +49,9 @@ class _SshOverWsSocket implements SSHSocket {
   final StreamController<Uint8List> _in = StreamController<Uint8List>.broadcast();
   late final StreamSubscription<dynamic> _sub;
 
+  // dartssh2 >= 2.22 的 SSHSocket 新增 flush()；WebSocket 写入即发出，无需缓冲
+  Future<void> flush() async {}
+
   void _onWire(dynamic data) {
     if (data is Uint8List) {
       _in.add(data);
