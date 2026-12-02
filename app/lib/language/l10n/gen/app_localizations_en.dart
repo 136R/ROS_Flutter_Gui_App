@@ -834,7 +834,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapping_confirm_body2 =>
-      'Drive with the joystick only, limited to 0.25 m/s and 0.6 rad/s';
+      'Drive with the joystick only, limited to 0.4 m/s and 0.8 rad/s';
 
   @override
   String get mapping_confirm_body3 =>
@@ -856,7 +856,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mapping_banner(Object time) {
-    return 'Mapping · $time · max 0.25 m/s';
+    return 'Mapping · $time';
   }
 
   @override

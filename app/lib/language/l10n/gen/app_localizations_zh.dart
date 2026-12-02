@@ -816,7 +816,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mapping_confirm_body1 => '导航和任务层会停掉，正在做的任务会被取消';
 
   @override
-  String get mapping_confirm_body2 => '建图时只能用摇杆开，自动限速 0.25 m/s、0.6 rad/s';
+  String get mapping_confirm_body2 => '建图时只能用摇杆开，自动限速 0.4 m/s、0.8 rad/s';
 
   @override
   String get mapping_confirm_body3 => '每块地方来回走两遍，最后回到起点附近';
@@ -835,7 +835,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mapping_banner(Object time) {
-    return '建图模式 · 已开 $time · 限速 0.25 m/s';
+    return '建图模式 · 已开 $time';
   }
 
   @override

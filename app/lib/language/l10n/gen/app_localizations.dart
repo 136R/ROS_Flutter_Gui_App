@@ -1643,7 +1643,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapping_confirm_body2.
   ///
   /// In zh, this message translates to:
-  /// **'建图时只能用摇杆开，自动限速 0.25 m/s、0.6 rad/s'**
+  /// **'建图时只能用摇杆开，自动限速 0.4 m/s、0.8 rad/s'**
   String get mapping_confirm_body2;
 
   /// No description provided for @mapping_confirm_body3.
@@ -1679,7 +1679,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapping_banner.
   ///
   /// In zh, this message translates to:
-  /// **'建图模式 · 已开 {time} · 限速 0.25 m/s'**
+  /// **'建图模式 · 已开 {time}'**
   String mapping_banner(Object time);
 
   /// No description provided for @mapping_tip.
