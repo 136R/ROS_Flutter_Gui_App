@@ -65,8 +65,8 @@ class LiveMap {
 
 /// 建图 / 导航模式切换的通道。状态 1Hz 轮询（和 TaskChannel 一样），建图时再 2s 拉一次实时地图。
 class MappingChannel {
-  static const double mappingMaxVx = 0.25;
-  static const double mappingMaxVw = 0.6;
+  static const double mappingMaxVx = 0.4;
+  static const double mappingMaxVw = 0.8;
 
   /// null = 连不上模式管家（没起 robot_mode.py，或后端是旧版）。
   final ValueNotifier<ModeStatus?> status = ValueNotifier(null);
